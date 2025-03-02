@@ -1,9 +1,9 @@
 import { config } from 'dotenv';
 import * as process from 'process';
 
-config();
+config({ path: process.env.DOTENV_CONFIG_PATH || '.env' });
 
-console.log('process', process.env.NODE_ENV);
+console.log('Started env', process.env.NODE_ENV);
 
 export default {
   env: process.env.NODE_ENV || 'prod',

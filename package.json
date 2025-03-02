@@ -5,9 +5,11 @@
   "description": "Nest TypeScript starter repository",
   "license": "MIT",
   "scripts": {
+    "start": "nest start",
+    "start:local": "cross-env DOTENV_CONFIG_PATH=.env.local yarn start",
+    "start:production": "cross-env DOTENV_CONFIG_PATH=.env.production yarn start",
     "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
-    "start": "nest start",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
@@ -30,10 +32,12 @@
     "@nestjs/schedule": "^5.0.1",
     "big.js": "^6.2.2",
     "binance": "^2.15.14",
+    "cross-env": "^7.0.3",
     "dotenv": "^16.4.7",
     "mongoose": "^8.11.0",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.1"
+    "rxjs": "^7.8.1",
+    "yarn": "^1.22.22"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",
