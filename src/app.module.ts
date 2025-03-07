@@ -2,7 +2,8 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ScheduleModule } from '@nestjs/schedule';
 import { BinanceModule } from 'src/modules/binance/binance.module';
-import { TradeModule } from 'src/modules/trade/trade.module';
+import { DbModule } from 'src/modules/db/db.module';
+import { StrategiesModule } from 'src/modules/strategies/strategies.module';
 import config from 'src/config';
 
 @Module({
@@ -10,7 +11,8 @@ import config from 'src/config';
     ScheduleModule.forRoot(),
     MongooseModule.forRoot(config.mongo.uri),
     BinanceModule,
-    TradeModule,
+    DbModule,
+    StrategiesModule,
   ],
   controllers: [],
   providers: [],
