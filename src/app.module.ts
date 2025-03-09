@@ -4,12 +4,14 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { BinanceModule } from 'src/modules/binance/binance.module';
 import { DbModule } from 'src/modules/db/db.module';
 import { StrategiesModule } from 'src/modules/strategies/strategies.module';
+import { HealthModule } from 'src/modules/health/health.module';
 import config from 'src/config';
 
 @Module({
   imports: [
     ScheduleModule.forRoot(),
     MongooseModule.forRoot(config.mongo.uri),
+    HealthModule,
     BinanceModule,
     DbModule,
     StrategiesModule,

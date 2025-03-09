@@ -15,8 +15,10 @@ interface PbmSpot {
   quoteAsset: string;
   assetValueType: 'fixed' | 'percent';
   side: 'BUY' | 'SELL';
-  quoteAssetValue?: string;
-  baseAssetValue?: string;
+  quoteAssetValue?: string; // Just string, if assetValueType='percent', value will be from '0' to '100'
+  baseAssetValue?: string; // Just string, if assetValueType='percent', value will be from '0' to '100'
+  quoteAssetMinValue?: string;
+  baseAssetMinValue?: string;
 }
 
 const pbmSpot: PbmSpot | null =
@@ -67,10 +69,16 @@ export default {
       assetValueType: pbmSpot?.assetValueType,
       side: pbmSpot?.side,
       ...(pbmSpot?.quoteAssetValue
-        ? { quoteAssetValue: pbmSpot?.quoteAssetValue }
+        ? {
+            quoteAssetValue: pbmSpot?.quoteAssetValue,
+            quoteAssetMinValue: pbmSpot?.quoteAssetMinValue,
+          }
         : {}),
       ...(pbmSpot?.baseAssetValue
-        ? { baseAssetValue: pbmSpot?.baseAssetValue }
+        ? {
+            baseAssetValue: pbmSpot?.baseAssetValue,
+            baseAssetMinValue: pbmSpot?.baseAssetMinValue,
+          }
         : {}),
     },
   },

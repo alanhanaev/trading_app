@@ -34,6 +34,8 @@ export class PmarpBbwpMacdStrategyService {
   side = config.strategies.pbmSpot.side;
   baseAssetValue = config.strategies.pbmSpot.baseAssetValue;
   quoteAssetValue = config.strategies.pbmSpot.quoteAssetValue;
+  baseAssetMinValue = config.strategies.pbmSpot.baseAssetMinValue;
+  quoteAssetMinValue = config.strategies.pbmSpot.quoteAssetMinValue;
 
   constructor(
     private binanceService: BinanceSpotService,
@@ -201,18 +203,26 @@ export class PmarpBbwpMacdStrategyService {
     const baseAssetInfo = balances.find(
       (item: AllCoinsInformationResponse) => item.coin === this.baseAsset,
     );
-    const isEnoughBalance = new Big(baseAssetInfo.free).gte(
-      this.baseAssetValue,
-    );
-
-    if (!isEnoughBalance) return;
-
-    const decimals: number = await this.getDecimalsForSell();
 
     const amount =
       this.assetValueType === 'percent'
-        ? this.baseAssetValue // TODO add calculating percent
+        ? new Big(baseAssetInfo.free)
+            .times(new Big(this.baseAssetValue).div(100))
+            .toFixed(this.maxPrecision, Big.roundDown)
         : this.baseAssetValue;
+
+    const isEnoughBalance =
+      new Big(baseAssetInfo.free).gte(this.baseAssetMinValue) &&
+      new Big(baseAssetInfo.free).gte(amount) &&
+      new Big(amount).gte(this.baseAssetMinValue);
+
+    if (!isEnoughBalance) {
+      // TODO Telegram notification
+      this.logger.error('Is not enough balance for selling in phase 1');
+      return;
+    }
+
+    const decimals: number = await this.getDecimalsForSell();
 
     const baseAssetAmount = new Big(amount).toFixed(decimals, Big.roundDown);
 
@@ -249,18 +259,26 @@ export class PmarpBbwpMacdStrategyService {
     const quoteAssetInfo = balances.find(
       (item: AllCoinsInformationResponse) => item.coin === this.quoteAsset,
     );
-    const isEnoughBalance = new Big(quoteAssetInfo.free).gte(
-      this.quoteAssetValue,
-    );
 
-    if (!isEnoughBalance) return;
+    const amount: string =
+      this.assetValueType === 'percent'
+        ? new Big(quoteAssetInfo.free)
+            .times(new Big(this.quoteAssetValue).div(100))
+            .toFixed(this.maxPrecision, Big.roundDown)
+        : this.quoteAssetValue;
+
+    const isEnoughBalance =
+      new Big(quoteAssetInfo.free).gte(this.quoteAssetMinValue) &&
+      new Big(quoteAssetInfo.free).gte(amount) &&
+      new Big(amount).gte(this.quoteAssetMinValue);
+
+    if (!isEnoughBalance) {
+      // TODO Telegram notification
+      this.logger.error('Is not enough balance for buying in phase 1');
+      return;
+    }
 
     const decimals: number = await this.getDecimalsForBuy();
-
-    const amount =
-      this.assetValueType === 'percent'
-        ? this.quoteAssetValue // TODO add calculating percent
-        : this.quoteAssetValue;
 
     const quoteAssetAmount = new Big(amount).toFixed(decimals, Big.roundDown);
 
@@ -298,9 +316,9 @@ export class PmarpBbwpMacdStrategyService {
     // await new Promise((resolve) => setTimeout(resolve, 5000));
     // await this.executeTradePhase2Buy(deal);
     // Test For Buy/Long strategy
-    // const deal2: PbmStrategy = await this.executeTradePhase1Sell();
+    // const deal2: PbmStrategy = await this.executeTradePhase1Buy();
     // await new Promise((resolve) => setTimeout(resolve, 5000));
-    // await this.executeTradePhase2Buy(deal2);
+    // await this.executeTradePhase2Sell(deal2);
   }
 
   /** Used for describing how many symbols we are able to specify for selling operation.
