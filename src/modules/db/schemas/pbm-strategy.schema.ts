@@ -6,15 +6,31 @@ export type PbmStrategyDocument = HydratedDocument<PbmStrategy>;
 export enum PbmStatus {
   Started = 'STARTED',
   Holding = 'HOLDING',
-  Sold = 'SOLD',
+  Finished = 'FINISHED',
   Error = 'ERROR',
 }
 
+const enumPhaseType = [
+  'LIMIT',
+  'MARKET',
+  'STOP_LOSS',
+  'STOP_LOSS_LIMIT',
+  'TAKE_PROFIT',
+  'TAKE_PROFIT_LIMIT',
+  'LIMIT_MAKER',
+];
+
+type phaseType =
+  | 'LIMIT'
+  | 'MARKET'
+  | 'STOP_LOSS'
+  | 'STOP_LOSS_LIMIT'
+  | 'TAKE_PROFIT'
+  | 'TAKE_PROFIT_LIMIT'
+  | 'LIMIT_MAKER';
+
 @Schema({ timestamps: true, versionKey: false })
 export class PbmStrategy extends Document {
-  @Prop({ type: Number })
-  orderId: number;
-
   @Prop({
     type: String,
     required: true,
@@ -22,26 +38,8 @@ export class PbmStrategy extends Document {
   })
   status: PbmStatus;
 
-  @Prop({
-    type: String,
-    enum: [
-      'LIMIT',
-      'MARKET',
-      'STOP_LOSS',
-      'STOP_LOSS_LIMIT',
-      'TAKE_PROFIT',
-      'TAKE_PROFIT_LIMIT',
-      'LIMIT_MAKER',
-    ],
-  })
-  type:
-    | 'LIMIT'
-    | 'MARKET'
-    | 'STOP_LOSS'
-    | 'STOP_LOSS_LIMIT'
-    | 'TAKE_PROFIT'
-    | 'TAKE_PROFIT_LIMIT'
-    | 'LIMIT_MAKER';
+  @Prop({ type: [String], default: [] })
+  errorMessages: string[];
 
   @Prop({ type: String })
   baseAsset: string;
@@ -49,31 +47,64 @@ export class PbmStrategy extends Document {
   @Prop({ type: String })
   quoteAsset: string;
 
+  @Prop({ type: Number })
+  phase1OrderId: number;
+
+  @Prop({
+    type: String,
+    enum: enumPhaseType,
+  })
+  phase1Type: phaseType;
+
+  // When order was executed on the exchange
+  @Prop({ type: Number })
+  phase1WorkingTime: number;
+
   @Prop({ type: String, enum: ['BUY', 'SELL'] })
-  side: 'BUY' | 'SELL';
+  phase1Side: 'BUY' | 'SELL';
 
-  // The initial quantity of the base asset (baseAsset) specified in the order.
-  // In BUY – the amount planned to be purchased.
-  // In SELL – the amount planned to be sold.
   @Prop({ type: String })
-  origQty: string;
+  phase1OrigBaseAssetAmount: string;
 
-  // The initial amount in the quote asset (quoteAsset) that was intended to be spent (only for BUY orders).
-  // In BUY – the amount in quoteAsset allocated for purchasing the base asset.
-  // In SELL – always 0.00000000, because the final amount in quoteAsset is determined dynamically.
   @Prop({ type: String })
-  origQuoteOrderQty: string;
+  phase1OrigQuoteAssetAmount: string;
 
-  // The actual executed quantity of the base asset (baseAsset).
-  // Matches origQty if the order is fully filled.
+  // Only for "BUY" side, commission has been already decreased from this value
   @Prop({ type: String })
-  executedQty: string;
+  phase1ReceivedBaseAmount: string;
 
-  // The total amount in the quote asset (quoteAsset) that was actually spent (BUY) or received (SELL) after order execution.
-  // In BUY – the actual spent amount in quoteAsset.
-  // In SELL – the actual received amount in quoteAsset, already after the commission has been deducted.
+  // Only for "SELL" side, commission has been already decreased from this value
   @Prop({ type: String })
-  cummulativeQuoteQty: string;
+  phase1ReceivedQuoteAmount: string;
+
+  @Prop({ type: Number })
+  phase2OrderId: number;
+
+  @Prop({
+    type: String,
+    enum: enumPhaseType,
+  })
+  phase2Type: phaseType;
+
+  @Prop({ type: Number })
+  phase2WorkingTime: number;
+
+  @Prop({ type: String, enum: ['BUY', 'SELL'] })
+  phase2Side: 'BUY' | 'SELL';
+
+  @Prop({ type: String })
+  phase2OrigBaseAssetAmount: string;
+
+  @Prop({ type: String })
+  phase2OrigQuoteAssetAmount: string;
+
+  // Only for "BUY" side, commission has been already decreased from this value
+  @Prop({ type: String })
+  phase2ReceivedBaseAmount: string;
+
+  // Only for "SELL" side, commission has been already decreased from this value
+  @Prop({ type: String })
+  phase2ReceivedQuoteAmount: string;
 }
 
 export const PbmStrategySchema = SchemaFactory.createForClass(PbmStrategy);

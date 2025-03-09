@@ -4,20 +4,23 @@ import { PbmStrategyDbService } from 'src/modules/db/pmb-strategy-db.service';
 import config from 'src/config';
 import { Kline, OrderResponseFull } from 'binance';
 import Big from 'big.js';
+import dayjs from 'dayjs';
 import {
   AllCoinsInformationResponse,
   ExchangeInfo,
+  OrderFill,
   SymbolExchangeInfo,
 } from 'binance/lib/types/spot';
 import {
   SymbolLotSizeFilter,
   SymbolPriceFilter,
 } from 'binance/lib/types/shared';
-import { PbmStatus } from '../db/schemas/pbm-strategy.schema';
+import { PbmStatus, PbmStrategy } from '../db/schemas/pbm-strategy.schema';
 
 @Injectable()
 export class PmarpBbwpMacdStrategyService {
   private readonly logger = new Logger(PmarpBbwpMacdStrategyService.name);
+  maxPrecision = 8;
   isEnabled = config.strategies.pbmSpot.isEnabled;
   paramVWMA = config.strategies.pbmSpot.paramVWMA;
   paramPMARP = config.strategies.pbmSpot.paramPMARP;
@@ -40,39 +43,159 @@ export class PmarpBbwpMacdStrategyService {
   async strategyTasksChecker() {
     if (!this.isEnabled) return;
 
-    // TODO проверяем есть ли у нас уже покупки
+    await this.binanceService.testConnectivity();
 
-    const klines: Kline[] = await this.binanceService.getKlines(
-      'ETHUSDT',
-      '15m',
-    );
+    const areActiveTradingDeals = await this.pbmDbService.exists({
+      status: 'HOLDING',
+    });
 
-    const { volumes, closePrices } = this.volumesAndClosesFromKlines(klines);
-
-    const doWeNeedToTradePhase1 = this.doWeNeedToTradePhase1(
-      volumes,
-      closePrices,
-    );
-
-    await this.executeTradePhase1();
-    // TODO сделать если нет запущенных фаз, то есть в бд не хранится запись
-    if (doWeNeedToTradePhase1) {
-      await this.executeTradePhase1();
+    if (areActiveTradingDeals) {
+      await this.handleActiveTradingDeals();
+    } else {
+      const klines: Kline[] = await this.binanceService.getKlines(
+        this.symbol,
+        '15m',
+      );
+      const { volumes, closePrices } = this.volumesAndClosesFromKlines(klines);
+      const doWeNeedToTradePhase1 = this.doWeNeedToTradePhase1(
+        volumes,
+        closePrices,
+      );
+      if (doWeNeedToTradePhase1) {
+        if (this.side === 'SELL') {
+          await this.executeTradePhase1Sell();
+        }
+        if (this.side === 'BUY') {
+          await this.executeTradePhase1Buy();
+        }
+      }
     }
   }
 
-  async executeTradePhase1() {
-    this.logger.log('executeTradePhase1');
-
-    if (this.side === 'SELL') {
-      await this.executeTradePhase1Sell();
-    }
-    if (this.side === 'BUY') {
-      await this.executeTradePhase1Buy();
+  async handleActiveTradingDeals() {
+    const activeTradingDeals: PbmStrategy[] = await this.pbmDbService.findAll({
+      status: 'HOLDING',
+    });
+    for (const deal of activeTradingDeals) {
+      const isExitTime = dayjs(deal.phase1WorkingTime)
+        .add(this.exitDurationMinutes, 'minute')
+        .isBefore(dayjs());
+      if (isExitTime) {
+        if (deal.phase1Side === 'SELL') {
+          await this.executeTradePhase2Buy(deal);
+          break;
+        }
+        if (this.side === 'BUY') {
+          await this.executeTradePhase2Sell(deal);
+          break;
+        }
+      }
     }
   }
 
-  async executeTradePhase1Sell() {
+  async executeTradePhase2Buy(deal: PbmStrategy) {
+    const balances: AllCoinsInformationResponse[] =
+      await this.binanceService.getBalances();
+    const quoteAssetInfo = balances.find(
+      (item: AllCoinsInformationResponse) => item.coin === this.quoteAsset,
+    );
+    const isEnoughBalance = new Big(quoteAssetInfo.free).gte(
+      deal.phase1ReceivedQuoteAmount,
+    );
+
+    if (!isEnoughBalance) {
+      const errorMessage = `Is not enough balance in phase 2. Deal id=${deal.id}, free balance=${quoteAssetInfo.free} ${this.quoteAsset}, required balance=${deal.phase1ReceivedQuoteAmount} ${this.quoteAsset}`;
+      await this.pbmDbService.update(
+        deal._id as string,
+        { status: PbmStatus.Error },
+        { errorMessages: errorMessage },
+      );
+      return;
+    }
+
+    const decimals: number = await this.getDecimalsForBuy();
+
+    const quoteAssetAmount = new Big(deal.phase1ReceivedQuoteAmount).toFixed(
+      decimals,
+      Big.roundDown,
+    );
+
+    const order: OrderResponseFull =
+      await this.binanceService.buyBaseAssetMarket({
+        symbol: this.symbol,
+        quoteAssetAmount,
+      });
+
+    const { feesAmount } = this.sumUpCommissions(order.fills, order.side);
+
+    const phase2ReceivedBaseAmount = new Big(order.executedQty)
+      .sub(feesAmount)
+      .toFixed(this.maxPrecision);
+
+    const doc = await this.pbmDbService.update(deal._id as string, {
+      status: PbmStatus.Finished,
+      phase2OrderId: order.orderId,
+      phase2Type: order.type,
+      phase2WorkingTime: order.workingTime,
+      phase2Side: order.side,
+      phase2OrigBaseAssetAmount: deal.phase1ReceivedQuoteAmount,
+      phase2ReceivedBaseAmount,
+    });
+    this.logger.log('doc', doc);
+  }
+
+  async executeTradePhase2Sell(deal: PbmStrategy) {
+    const balances: AllCoinsInformationResponse[] =
+      await this.binanceService.getBalances();
+    const baseAssetInfo = balances.find(
+      (item: AllCoinsInformationResponse) => item.coin === this.baseAsset,
+    );
+    const isEnoughBalance = new Big(baseAssetInfo.free).gte(
+      deal.phase1ReceivedBaseAmount,
+    );
+
+    if (!isEnoughBalance) {
+      const errorMessage = `Is not enough balance in phase 2. Deal id=${deal.id}, free balance=${baseAssetInfo.free} ${this.baseAsset}, required balance=${deal.phase1ReceivedBaseAmount} ${this.baseAsset}`;
+      await this.pbmDbService.update(
+        deal._id as string,
+        { status: PbmStatus.Error },
+        { errorMessages: errorMessage },
+      );
+      return;
+    }
+
+    const decimals: number = await this.getDecimalsForSell();
+
+    const baseAssetAmount = new Big(deal.phase1ReceivedBaseAmount).toFixed(
+      decimals,
+      Big.roundDown,
+    );
+
+    const order: OrderResponseFull =
+      await this.binanceService.sellBaseAssetMarket({
+        symbol: this.symbol,
+        baseAssetAmount,
+      });
+
+    const { feesAmount } = this.sumUpCommissions(order.fills, order.side);
+
+    const phase2ReceivedQuoteAmount = new Big(order.cummulativeQuoteQty)
+      .sub(feesAmount)
+      .toFixed(this.maxPrecision);
+
+    const doc = await this.pbmDbService.update(deal._id as string, {
+      status: PbmStatus.Finished,
+      phase2OrderId: order.orderId,
+      phase2Type: order.type,
+      phase2WorkingTime: order.workingTime,
+      phase2Side: order.side,
+      phase2OrigBaseAssetAmount: baseAssetAmount,
+      phase2ReceivedQuoteAmount,
+    });
+    this.logger.log('doc', doc);
+  }
+
+  async executeTradePhase1Sell(): Promise<PbmStrategy> {
     const balances: AllCoinsInformationResponse[] =
       await this.binanceService.getBalances();
     const baseAssetInfo = balances.find(
@@ -84,17 +207,7 @@ export class PmarpBbwpMacdStrategyService {
 
     if (!isEnoughBalance) return;
 
-    const getExchangeInfo: ExchangeInfo =
-      await this.binanceService.getExchangeInfo([this.symbol]);
-
-    const lotSizeFilter: SymbolLotSizeFilter = this.getLotSizeFilter(
-      getExchangeInfo,
-      this.symbol,
-    );
-
-    const decimals: number = this.getDecimals(
-      lotSizeFilter.stepSize.toString(),
-    );
+    const decimals: number = await this.getDecimalsForSell();
 
     const amount =
       this.assetValueType === 'percent'
@@ -109,23 +222,28 @@ export class PmarpBbwpMacdStrategyService {
         baseAssetAmount,
       });
 
-    const doc = await this.pbmDbService.createPbMStrategy({
-      orderId: order.orderId,
+    const { feesAmount } = this.sumUpCommissions(order.fills, order.side);
+
+    const phase1ReceivedQuoteAmount = new Big(order.cummulativeQuoteQty)
+      .sub(feesAmount)
+      .toFixed(this.maxPrecision);
+
+    const doc = await this.pbmDbService.create({
       status: PbmStatus.Holding,
-      type: order.type,
       baseAsset: this.baseAsset,
       quoteAsset: this.quoteAsset,
-      side: order.side,
-      origQty: order.origQty?.toString(),
-      // @ts-expect-error binance library mismatch
-      origQuoteOrderQty: order?.origQuoteOrderQty?.toString(), // eslint-disable-line
-      executedQty: order.executedQty?.toString(),
-      cummulativeQuoteQty: order.cummulativeQuoteQty?.toString(),
+      phase1OrderId: order.orderId,
+      phase1Type: order.type,
+      phase1Side: order.side,
+      phase1WorkingTime: order.workingTime,
+      phase1OrigBaseAssetAmount: baseAssetAmount,
+      phase1ReceivedQuoteAmount,
     });
     this.logger.log('doc', doc);
+    return doc;
   }
 
-  async executeTradePhase1Buy() {
+  async executeTradePhase1Buy(): Promise<PbmStrategy> {
     const balances: AllCoinsInformationResponse[] =
       await this.binanceService.getBalances();
     const quoteAssetInfo = balances.find(
@@ -137,17 +255,7 @@ export class PmarpBbwpMacdStrategyService {
 
     if (!isEnoughBalance) return;
 
-    const getExchangeInfo: ExchangeInfo =
-      await this.binanceService.getExchangeInfo([this.symbol]);
-
-    const symbolPriceFilter: SymbolPriceFilter = this.getPriceFilter(
-      getExchangeInfo,
-      this.symbol,
-    );
-
-    const decimals: number = this.getDecimals(
-      symbolPriceFilter.tickSize.toString(),
-    );
+    const decimals: number = await this.getDecimalsForBuy();
 
     const amount =
       this.assetValueType === 'percent'
@@ -162,20 +270,69 @@ export class PmarpBbwpMacdStrategyService {
         quoteAssetAmount,
       });
 
-    const doc = await this.pbmDbService.createPbMStrategy({
-      orderId: order.orderId,
-      status: PbmStatus.Holding,
-      type: order.type,
+    const { feesAmount } = this.sumUpCommissions(order.fills, order.side);
+
+    const phase1ReceivedBaseAmount = new Big(order.executedQty)
+      .sub(feesAmount)
+      .toFixed(this.maxPrecision);
+
+    const doc = await this.pbmDbService.create({
       baseAsset: this.baseAsset,
       quoteAsset: this.quoteAsset,
-      side: order.side,
-      origQty: order.origQty?.toString(),
-      // @ts-expect-error binance library mismatch
-      origQuoteOrderQty: order?.origQuoteOrderQty?.toString(), // eslint-disable-line
-      executedQty: order.executedQty?.toString(),
-      cummulativeQuoteQty: order.cummulativeQuoteQty?.toString(),
+      status: PbmStatus.Holding,
+      phase1Type: order.type,
+      phase1OrderId: order.orderId,
+      phase1Side: order.side,
+      phase1WorkingTime: order.workingTime,
+      phase1OrigQuoteAssetAmount: quoteAssetAmount,
+      phase1ReceivedBaseAmount,
     });
     this.logger.log('doc', doc);
+    return doc;
+  }
+
+  // TODO Remove this test code
+  async testStrategies() {
+    // Test For Sell/Short strategy
+    // const deal: PbmStrategy = await this.executeTradePhase1Sell();
+    // await new Promise((resolve) => setTimeout(resolve, 5000));
+    // await this.executeTradePhase2Buy(deal);
+    // Test For Buy/Long strategy
+    // const deal2: PbmStrategy = await this.executeTradePhase1Sell();
+    // await new Promise((resolve) => setTimeout(resolve, 5000));
+    // await this.executeTradePhase2Buy(deal2);
+  }
+
+  /** Used for describing how many symbols we are able to specify for selling operation.
+   * For example number 0.0004 has 4 decimals, number 0.1 only 1 decimal */
+  async getDecimalsForSell(): Promise<number> {
+    const getExchangeInfo: ExchangeInfo =
+      await this.binanceService.getExchangeInfo([this.symbol]);
+    const lotSizeFilter: SymbolLotSizeFilter = this.getLotSizeFilter(
+      getExchangeInfo,
+      this.symbol,
+    );
+    const decimals: number = this.getDecimals(
+      lotSizeFilter.stepSize.toString(),
+    );
+    return decimals;
+  }
+
+  /** Used for describing how many symbols we are able to specify for buying operation.
+   * For example number 0.0004 has 4 decimals, number 0.1 only 1 decimal */
+  async getDecimalsForBuy(): Promise<number> {
+    const getExchangeInfo: ExchangeInfo =
+      await this.binanceService.getExchangeInfo([this.symbol]);
+
+    const symbolPriceFilter: SymbolPriceFilter = this.getPriceFilter(
+      getExchangeInfo,
+      this.symbol,
+    );
+
+    const decimals: number = this.getDecimals(
+      symbolPriceFilter.tickSize.toString(),
+    );
+    return decimals;
   }
 
   /** Get decimals for lot size
@@ -187,6 +344,22 @@ export class PmarpBbwpMacdStrategyService {
     // Убираем концевые нули из дробной части
     const fractional = parts[1].replace(/0+$/, '');
     return fractional.length;
+  }
+
+  /** Sum up commissions from order fills */
+  sumUpCommissions(
+    fills: OrderFill[],
+    side: 'SELL' | 'BUY',
+  ): { feesAmount: string; feesAsset: string } {
+    const feesAsset = side === 'SELL' ? this.quoteAsset : this.baseAsset;
+    let sum = new Big(0);
+    for (const fill of fills) {
+      sum = sum.add(fill.commission);
+    }
+    return {
+      feesAsset,
+      feesAmount: sum.toFixed(10),
+    };
   }
 
   /** Used for getting precision(filter.tickSize) for quote asset
@@ -227,14 +400,14 @@ export class PmarpBbwpMacdStrategyService {
     const pmarp: number = this.calculate_PMARP(
       closePrices,
       volumes,
-      config.strategies.pbmSpot.paramVWMA,
-      config.strategies.pbmSpot.paramPMARP,
+      this.paramVWMA,
+      this.paramPMARP,
     );
 
     const bbwp: number = this.calculate_BBWP(
       closePrices,
-      config.strategies.pbmSpot.paramSMA,
-      config.strategies.pbmSpot.paramBWWP,
+      this.paramSMA,
+      this.paramBWWP,
     );
 
     const ewm21: number[] = this.ewmAdjustTrue(closePrices, 21);

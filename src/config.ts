@@ -9,7 +9,7 @@ interface PbmSpot {
   paramPMARP: number;
   paramSMA: number;
   paramBWWP: number;
-  exitDurationMinutes: string;
+  exitDurationMinutes: number;
   symbol: string;
   baseAsset: string;
   quoteAsset: string;

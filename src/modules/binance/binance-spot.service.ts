@@ -7,15 +7,22 @@ import {
 } from 'binance';
 import { BinanceApiService } from 'src/modules/binance/binance-api.service';
 import { KlineInterval } from 'binance/lib/types/shared';
-import { AllCoinsInformationResponse, ExchangeInfo } from 'binance/lib/types/spot';
+import {
+  AllCoinsInformationResponse,
+  ExchangeInfo,
+} from 'binance/lib/types/spot';
 
 @Injectable()
 export class BinanceSpotService {
   private readonly logger = new Logger(BinanceSpotService.name);
-  private readonly binanceClient: MainClient;
+  public readonly binanceClient: MainClient;
 
   constructor(private binanceApiService: BinanceApiService) {
     this.binanceClient = this.binanceApiService.getClient();
+  }
+
+  async testConnectivity(): Promise<object> {
+    return await this.binanceClient.testConnectivity();
   }
 
   async getExchangeInfo(symbols?: string[]): Promise<ExchangeInfo> {
