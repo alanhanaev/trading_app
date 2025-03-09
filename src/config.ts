@@ -3,7 +3,45 @@ import * as process from 'process';
 
 config({ path: process.env.DOTENV_CONFIG_PATH || '.env' });
 
-console.log('Started env', process.env.NODE_ENV);
+interface PbmSpot {
+  isEnabled: boolean;
+  paramVWMA: number;
+  paramPMARP: number;
+  paramSMA: number;
+  paramBWWP: number;
+  exitDurationMinutes: number;
+  symbol: string;
+  baseAsset: string;
+  quoteAsset: string;
+  assetValueType: 'fixed' | 'percent';
+  side: 'BUY' | 'SELL';
+  quoteAssetValue?: string; // Just string, if assetValueType='percent', value will be from '0' to '100'
+  baseAssetValue?: string; // Just string, if assetValueType='percent', value will be from '0' to '100'
+  quoteAssetMinValue?: string;
+  baseAssetMinValue?: string;
+}
+
+const pbmSpot: PbmSpot | null =
+  process.env.STRATEGY_PBM_SPOT && process.env.STRATEGY_PBM_SPOT !== ''
+    ? (JSON.parse(process.env.STRATEGY_PBM_SPOT) as PbmSpot)
+    : null;
+
+interface Config {
+  env: string;
+  http: {
+    port: number;
+  };
+  mongo: {
+    uri: string;
+  };
+  binance: {
+    apiKey: string;
+    apiSecret: string;
+  };
+  strategies: {
+    pbmSpot: PbmSpot;
+  };
+}
 
 export default {
   env: process.env.NODE_ENV || 'prod',
@@ -17,4 +55,31 @@ export default {
     apiKey: process.env.BINANCE_API_KEY,
     apiSecret: process.env.BINANCE_API_SECRET,
   },
-};
+  strategies: {
+    pbmSpot: {
+      isEnabled: pbmSpot !== null,
+      paramVWMA: pbmSpot?.paramVWMA,
+      paramPMARP: pbmSpot?.paramPMARP,
+      paramSMA: pbmSpot?.paramSMA,
+      paramBWWP: pbmSpot?.paramBWWP,
+      exitDurationMinutes: pbmSpot?.exitDurationMinutes,
+      symbol: pbmSpot?.symbol,
+      baseAsset: pbmSpot?.baseAsset,
+      quoteAsset: pbmSpot?.quoteAsset,
+      assetValueType: pbmSpot?.assetValueType,
+      side: pbmSpot?.side,
+      ...(pbmSpot?.quoteAssetValue
+        ? {
+            quoteAssetValue: pbmSpot?.quoteAssetValue,
+            quoteAssetMinValue: pbmSpot?.quoteAssetMinValue,
+          }
+        : {}),
+      ...(pbmSpot?.baseAssetValue
+        ? {
+            baseAssetValue: pbmSpot?.baseAssetValue,
+            baseAssetMinValue: pbmSpot?.baseAssetMinValue,
+          }
+        : {}),
+    },
+  },
+} as Config;

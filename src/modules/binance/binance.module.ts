@@ -1,15 +1,13 @@
 import { Global, Module } from '@nestjs/common';
-import { MongooseModule } from '@nestjs/mongoose';
-import { BinanceService } from 'src/modules/binance/binance.service';
-import { BinanceJob } from 'src/modules/binance/binance.job';
-import { TradeModule } from 'src/modules/trade/trade.module';
-import config from 'src/config';
+import { BinanceApiService } from 'src/modules/binance/binance-api.service';
+import { BinanceSpotService } from 'src/modules/binance/binance-spot.service';
+import { BinanceFeaturesService } from 'src/modules/binance/binance-features.service';
 
 @Global()
 @Module({
-  imports: [MongooseModule.forRoot(config.mongo.uri), TradeModule],
+  imports: [],
   controllers: [],
-  providers: [BinanceService, BinanceJob],
-  exports: [],
+  providers: [BinanceApiService, BinanceSpotService, BinanceFeaturesService],
+  exports: [BinanceSpotService, BinanceFeaturesService],
 })
 export class BinanceModule {}

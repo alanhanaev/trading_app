@@ -24,6 +24,6 @@ module.exports = {
     'no-restricted-imports': ['error', {
       'patterns': ['../']
     }],
-    'max-len': ['error', { code: 800 }],
-  }
+    'max-len': ['error', { code: 800 }]
+  },
 };

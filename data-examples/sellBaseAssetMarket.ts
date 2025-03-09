@@ -1,0 +1,27 @@
+const data2 = {
+  symbol: 'ETHUSDT',
+  orderId: 26436402448,
+  orderListId: -1,
+  clientOrderId: 'x-U5D79M5BkV4_9xo2e1KaFrrEIJvOjP',
+  transactTime: 1741365741000,
+  price: '0.00000000',
+  origQty: '0.00460000',
+  origQuoteOrderQty: '0.00000000',
+  executedQty: '0.00460000',
+  cummulativeQuoteQty: '9.94188800',
+  status: 'FILLED',
+  timeInForce: 'GTC',
+  type: 'MARKET',
+  side: 'SELL',
+  workingTime: 1741365741000,
+  fills: [
+    {
+      price: '2161.28000000',
+      qty: '0.00460000',
+      commission: '0.00994189',
+      commissionAsset: 'USDT',
+      tradeId: 2238830847,
+    },
+  ],
+  selfTradePreventionMode: 'EXPIRE_MAKER',
+};
