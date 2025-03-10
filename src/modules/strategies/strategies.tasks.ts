@@ -8,7 +8,7 @@ export class StrategiesTasks {
     private readonly pBMStrategyService: PmarpBbwpMacdStrategyService,
   ) {}
 
-  @Cron(CronExpression.EVERY_30_SECONDS, {
+  @Cron(CronExpression.EVERY_10_MINUTES, {
     waitForCompletion: true,
   })
   async handleSpotTasks() {

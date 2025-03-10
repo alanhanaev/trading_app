@@ -38,6 +38,11 @@ interface Config {
     apiKey: string;
     apiSecret: string;
   };
+  telegram: {
+    botToken: string;
+    botUsername: string;
+    notificationChatId: string;
+  };
   strategies: {
     pbmSpot: PbmSpot;
   };
@@ -54,6 +59,11 @@ export default {
   binance: {
     apiKey: process.env.BINANCE_API_KEY,
     apiSecret: process.env.BINANCE_API_SECRET,
+  },
+  telegram: {
+    botToken: process.env.TG_BOT_TOKEN,
+    botUsername: process.env.TG_BOT_USERNAME,
+    notificationChatId: process.env.TG_NOTIFICATION_CHAT_ID,
   },
   strategies: {
     pbmSpot: {

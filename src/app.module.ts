@@ -5,6 +5,7 @@ import { BinanceModule } from 'src/modules/binance/binance.module';
 import { DbModule } from 'src/modules/db/db.module';
 import { StrategiesModule } from 'src/modules/strategies/strategies.module';
 import { HealthModule } from 'src/modules/health/health.module';
+import { TelegramModule } from 'src/modules/telegram/telegram.module';
 import config from 'src/config';
 
 @Module({
@@ -15,6 +16,7 @@ import config from 'src/config';
     BinanceModule,
     DbModule,
     StrategiesModule,
+    TelegramModule,
   ],
   controllers: [],
   providers: [],

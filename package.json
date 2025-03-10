@@ -40,6 +40,7 @@
     "mongoose": "^8.11.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
+    "telegraf": "^4.16.3",
     "yarn": "^1.22.22"
   },
   "devDependencies": {

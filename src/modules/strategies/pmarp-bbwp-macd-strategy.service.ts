@@ -1,10 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { BinanceSpotService } from 'src/modules/binance/binance-spot.service';
 import { PbmStrategyDbService } from 'src/modules/db/pmb-strategy-db.service';
+import { TelegramService } from 'src/modules/telegram/telegram.service';
 import config from 'src/config';
 import { Kline, OrderResponseFull } from 'binance';
 import Big from 'big.js';
-import dayjs from 'dayjs';
+import * as dayjs from 'dayjs';
 import {
   AllCoinsInformationResponse,
   ExchangeInfo,
@@ -16,6 +17,7 @@ import {
   SymbolPriceFilter,
 } from 'binance/lib/types/shared';
 import { PbmStatus, PbmStrategy } from '../db/schemas/pbm-strategy.schema';
+import { EnabledOnly } from '../../common/decorators/enabled-only';
 
 @Injectable()
 export class PmarpBbwpMacdStrategyService {
@@ -40,11 +42,11 @@ export class PmarpBbwpMacdStrategyService {
   constructor(
     private binanceService: BinanceSpotService,
     private pbmDbService: PbmStrategyDbService,
+    private tgService: TelegramService,
   ) {}
 
+  @EnabledOnly()
   async strategyTasksChecker() {
-    if (!this.isEnabled) return;
-
     await this.binanceService.testConnectivity();
 
     const areActiveTradingDeals = await this.pbmDbService.exists({
@@ -112,6 +114,8 @@ export class PmarpBbwpMacdStrategyService {
         { status: PbmStatus.Error },
         { errorMessages: errorMessage },
       );
+      this.logger.error(errorMessage);
+      this.sendTgMessageError(errorMessage);
       return;
     }
 
@@ -144,6 +148,14 @@ export class PmarpBbwpMacdStrategyService {
       phase2ReceivedBaseAmount,
     });
     this.logger.log('doc', doc);
+    this.sendTgMessageSuccessTradePhase2({
+      side: order.side,
+      symbol: this.symbol,
+      receivedAmount: phase2ReceivedBaseAmount,
+      receivedAsset: this.baseAsset,
+      orderId: order.orderId,
+      timestamp: order.workingTime,
+    });
   }
 
   async executeTradePhase2Sell(deal: PbmStrategy) {
@@ -163,6 +175,8 @@ export class PmarpBbwpMacdStrategyService {
         { status: PbmStatus.Error },
         { errorMessages: errorMessage },
       );
+      this.logger.error(errorMessage);
+      this.sendTgMessageError(errorMessage);
       return;
     }
 
@@ -195,6 +209,14 @@ export class PmarpBbwpMacdStrategyService {
       phase2ReceivedQuoteAmount,
     });
     this.logger.log('doc', doc);
+    this.sendTgMessageSuccessTradePhase2({
+      side: order.side,
+      symbol: this.symbol,
+      receivedAmount: phase2ReceivedQuoteAmount,
+      receivedAsset: this.quoteAsset,
+      orderId: order.orderId,
+      timestamp: order.workingTime,
+    });
   }
 
   async executeTradePhase1Sell(): Promise<PbmStrategy> {
@@ -217,8 +239,9 @@ export class PmarpBbwpMacdStrategyService {
       new Big(amount).gte(this.baseAssetMinValue);
 
     if (!isEnoughBalance) {
-      // TODO Telegram notification
-      this.logger.error('Is not enough balance for selling in phase 1');
+      const errorText = 'Is not enough balance for selling in phase 1';
+      this.logger.error(errorText);
+      this.sendTgMessageError(errorText);
       return;
     }
 
@@ -250,6 +273,16 @@ export class PmarpBbwpMacdStrategyService {
       phase1ReceivedQuoteAmount,
     });
     this.logger.log('doc', doc);
+    this.sendTgMessageSuccessTradePhase1({
+      side: order.side,
+      symbol: this.symbol,
+      spentAmount: baseAssetAmount,
+      spentAsset: this.baseAsset,
+      receivedAmount: phase1ReceivedQuoteAmount,
+      receivedAsset: this.quoteAsset,
+      orderId: order.orderId,
+      timestamp: order.workingTime,
+    });
     return doc;
   }
 
@@ -273,8 +306,9 @@ export class PmarpBbwpMacdStrategyService {
       new Big(amount).gte(this.quoteAssetMinValue);
 
     if (!isEnoughBalance) {
-      // TODO Telegram notification
-      this.logger.error('Is not enough balance for buying in phase 1');
+      const errorText = 'Is not enough balance for buying in phase 1';
+      this.logger.error(errorText);
+      this.sendTgMessageError(errorText);
       return;
     }
 
@@ -306,6 +340,16 @@ export class PmarpBbwpMacdStrategyService {
       phase1ReceivedBaseAmount,
     });
     this.logger.log('doc', doc);
+    this.sendTgMessageSuccessTradePhase1({
+      side: order.side,
+      symbol: this.symbol,
+      spentAmount: quoteAssetAmount,
+      spentAsset: this.quoteAsset,
+      receivedAmount: phase1ReceivedBaseAmount,
+      receivedAsset: this.baseAsset,
+      orderId: order.orderId,
+      timestamp: order.workingTime,
+    });
     return doc;
   }
 
@@ -314,11 +358,15 @@ export class PmarpBbwpMacdStrategyService {
     // Test For Sell/Short strategy
     // const deal: PbmStrategy = await this.executeTradePhase1Sell();
     // await new Promise((resolve) => setTimeout(resolve, 5000));
-    // await this.executeTradePhase2Buy(deal);
+    // if (deal) {
+    //   await this.executeTradePhase2Buy(deal);
+    // }
     // Test For Buy/Long strategy
     // const deal2: PbmStrategy = await this.executeTradePhase1Buy();
     // await new Promise((resolve) => setTimeout(resolve, 5000));
-    // await this.executeTradePhase2Sell(deal2);
+    // if (deal2) {
+    //   await this.executeTradePhase2Sell(deal2);
+    // }
   }
 
   /** Used for describing how many symbols we are able to specify for selling operation.
@@ -414,6 +462,85 @@ export class PmarpBbwpMacdStrategyService {
     return filter;
   }
 
+  sendTgMessageSuccessTradePhase1({
+    side,
+    symbol,
+    spentAmount,
+    spentAsset,
+    receivedAmount,
+    receivedAsset,
+    orderId,
+    timestamp,
+  }: {
+    side: 'SELL' | 'BUY';
+    symbol: string;
+    spentAmount: string;
+    spentAsset: string;
+    receivedAmount: string;
+    receivedAsset: string;
+    orderId: number;
+    timestamp: number;
+  }) {
+    const sideEmoji = side === 'BUY' ? '\u{1F4C8}' : '\u{1F4C9}';
+    const timeFormatted = dayjs(timestamp).format('MMMM D, YYYY h:mm A');
+    const sideFormatted =
+      side.toLocaleLowerCase().charAt(0).toUpperCase() +
+      side.toLocaleLowerCase().slice(1);
+
+    const text =
+      `${sideEmoji} <b>Phase 1 - ${sideFormatted} and holding</b>\n\n` +
+      `On spot ${symbol}\n` +
+      `Spent amount: ${spentAmount} ${spentAsset}\n` +
+      `Received amount: ${receivedAmount} ${receivedAsset}\n` +
+      `Order id: ${orderId} \n` +
+      `Time: ${timeFormatted} UTC`;
+    this.tgService.sendMessage(text);
+  }
+
+  sendTgMessageSuccessTradePhase2({
+    side,
+    symbol,
+    receivedAmount,
+    receivedAsset,
+    orderId,
+    timestamp,
+  }: {
+    side: 'SELL' | 'BUY';
+    symbol: string;
+    receivedAmount: string;
+    receivedAsset: string;
+    orderId: number;
+    timestamp: number;
+  }) {
+    const sideEmoji = side === 'BUY' ? '\u{1F4C8}' : '\u{1F4C9}';
+    const timeFormatted = dayjs(timestamp).format('MMMM D, YYYY h:mm A');
+    const sideFormatted =
+      side.toLocaleLowerCase().charAt(0).toUpperCase() +
+      side.toLocaleLowerCase().slice(1);
+
+    const text =
+      `${sideEmoji} <b>Phase 2 - ${sideFormatted} and finish</b>\n\n` +
+      `On spot ${symbol}\n` +
+      `Received amount: ${receivedAmount} ${receivedAsset}\n` +
+      `Order id: ${orderId} \n` +
+      `Time: ${timeFormatted} UTC`;
+    this.tgService.sendMessage(text);
+  }
+
+  sendTgMessageError(errorMessage: string) {
+    const text = `\u{2757} Error\n\n` + errorMessage;
+    this.tgService.sendMessage(text);
+  }
+
+  sendTgMessageTradingTriggered(bbwp: number, pmarp: number, macd: number) {
+    const text =
+      `\u{2705} The conditions coincided, trading was triggered\n\n` +
+      `BBWP: ${bbwp}\n` +
+      `PMARP: ${pmarp}\n` +
+      `MACD: ${macd}\n`;
+    this.tgService.sendMessage(text);
+  }
+
   doWeNeedToTradePhase1(volumes: number[], closePrices: number[]): boolean {
     const pmarp: number = this.calculate_PMARP(
       closePrices,
@@ -437,7 +564,12 @@ export class PmarpBbwpMacdStrategyService {
     const latestMACD: number = macd[macd.length - 1];
 
     // Если BBWP < 35 и PMARP < 15 и если macd(value) > 0, В этот момент продаем ETH и покупаем обратно через 3 часа
-    return bbwp < 35 && pmarp < 15 && latestMACD > 0;
+    const doWeeNeed = bbwp < 35 && pmarp < 15 && latestMACD > 0;
+
+    if (doWeeNeed) {
+      this.sendTgMessageTradingTriggered(bbwp, pmarp, latestMACD);
+    }
+    return doWeeNeed;
   }
 
   volumesAndClosesFromKlines(klines: Kline[]): {
