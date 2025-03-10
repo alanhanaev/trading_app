@@ -10,6 +10,7 @@ import { KlineInterval } from 'binance/lib/types/shared';
 import {
   AllCoinsInformationResponse,
   ExchangeInfo,
+  OrderRateLimitUsage,
 } from 'binance/lib/types/spot';
 
 @Injectable()
@@ -29,6 +30,10 @@ export class BinanceSpotService {
     return await this.binanceClient.getExchangeInfo({
       ...(symbols ? { symbols } : {}),
     });
+  }
+
+  async getOrderRateLimit(): Promise<OrderRateLimitUsage[]> {
+    return await this.binanceClient.getOrderRateLimit();
   }
 
   async getBalances(): Promise<AllCoinsInformationResponse[]> {

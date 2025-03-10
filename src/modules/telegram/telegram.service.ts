@@ -1,0 +1,37 @@
+/* eslint-disable */
+import { Injectable, Logger } from '@nestjs/common';
+import { Telegraf, Context } from 'telegraf';
+import config from 'src/config';
+import { EnabledOnly } from '../../common/decorators/enabled-only';
+
+@Injectable()
+export class TelegramService {
+  private readonly logger = new Logger(TelegramService.name);
+  private isEnabled = false;
+  private readonly bot: Telegraf<Context>;
+  private readonly notifChatId: string | null;
+
+  constructor() {
+    this.notifChatId =
+      config.telegram.notificationChatId &&
+      config.telegram.notificationChatId !== ''
+        ? config.telegram.notificationChatId
+        : null;
+    if (config.telegram.botToken && config.telegram.botToken !== '') {
+      this.bot = new Telegraf<Context>(config.telegram.botToken);
+      this.isEnabled = true;
+    }
+  }
+
+  @EnabledOnly()
+  async sendMessage(message: string): Promise<void> {
+    if (!this.notifChatId) return;
+    try {
+      await this.bot.telegram.sendMessage(this.notifChatId, message, {
+        parse_mode: 'HTML',
+      });
+    } catch (e) {
+      this.logger.error(e);
+    }
+  }
+}
