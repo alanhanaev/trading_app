@@ -1,14 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { PmarpBbwpMacdStrategyService } from 'src/modules/strategies/pmarp-bbwp-macd-strategy.service';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { Cron } from '@nestjs/schedule';
 
 @Injectable()
 export class StrategiesTasks {
   constructor(
-    private readonly pBMStrategyService: PmarpBbwpMacdStrategyService,
+    private readonly pBMStrategyService: PmarpBbwpMacdStrategyService
   ) {}
 
-  @Cron(CronExpression.EVERY_10_MINUTES, {
+  // Every 15 minutes
+  @Cron('0 */15 * * * *', {
     waitForCompletion: true,
   })
   async handleSpotTasks() {

@@ -42,6 +42,7 @@ interface Config {
     botToken: string;
     botUsername: string;
     notificationChatId: string;
+    systemChatId: string;
   };
   strategies: {
     pbmSpot: PbmSpot;
@@ -64,6 +65,7 @@ export default {
     botToken: process.env.TG_BOT_TOKEN,
     botUsername: process.env.TG_BOT_USERNAME,
     notificationChatId: process.env.TG_NOTIFICATION_CHAT_ID,
+    systemChatId: process.env.TG_SYSTEM_CHAT_ID,
   },
   strategies: {
     pbmSpot: {
