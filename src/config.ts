@@ -3,8 +3,6 @@ import * as process from 'process';
 
 config({ path: process.env.DOTENV_CONFIG_PATH || '.env' });
 
-console.log('process.env', process.env);
-
 interface PbmSpot {
   isEnabled: boolean;
   paramVWMA: number;
