@@ -529,7 +529,7 @@ export class PmarpBbwpMacdStrategyService {
 
   sendTgMessageError(errorMessage: string) {
     const text = `\u{2757} Error\n\n` + errorMessage;
-    this.tgService.sendMessage(text);
+    this.tgService.sendSystemMessage(text);
   }
 
   sendTgMessageTradingTriggered(bbwp: number, pmarp: number, macd: number) {
