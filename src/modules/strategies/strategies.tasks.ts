@@ -10,7 +10,7 @@ export class StrategiesTasks {
   ) {}
 
   // Every 15 minutes
-  @Cron('* 5-59/15 * * * *', {
+  @Cron('0 5-59/15 * * * *', {
     waitForCompletion: true,
   })
   async handleSpotTasks() {
