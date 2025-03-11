@@ -563,6 +563,8 @@ export class PmarpBbwpMacdStrategyService {
 
     const latestMACD: number = macd[macd.length - 1];
 
+    this.logger.log('Calculated values', { bbwp, pmarp, latestMACD });
+
     // Если BBWP < 35 и PMARP < 15 и если macd(value) > 0, В этот момент продаем ETH и покупаем обратно через 3 часа
     const doWeeNeed = bbwp < 35 && pmarp < 15 && latestMACD > 0;
 
