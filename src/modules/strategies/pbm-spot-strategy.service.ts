@@ -20,8 +20,8 @@ import { PbmStatus, PbmStrategy } from '../db/schemas/pbm-strategy.schema';
 import { EnabledOnly } from '../../common/decorators/enabled-only';
 
 @Injectable()
-export class PmarpBbwpMacdStrategyService {
-  private readonly logger = new Logger(PmarpBbwpMacdStrategyService.name);
+export class PbmSpotStrategyService {
+  private readonly logger = new Logger(PbmSpotStrategyService.name);
   maxPrecision = 8;
   isEnabled = config.strategies.pbmSpot.isEnabled;
   paramVWMA = config.strategies.pbmSpot.paramVWMA;
