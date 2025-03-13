@@ -46,16 +46,14 @@ export class PmarpBbwpMacdStrategyService {
   ) {}
 
   @EnabledOnly()
-  async strategyTasksChecker() {
-    await this.binanceService.testConnectivity();
-
+  async checkTasksForPhase1() {
     const areActiveTradingDeals = await this.pbmDbService.exists({
       status: 'HOLDING',
     });
 
-    if (areActiveTradingDeals) {
-      await this.handleActiveTradingDeals();
-    } else {
+    if (!areActiveTradingDeals) {
+      await this.binanceService.testConnectivity();
+
       const klines: Kline[] = await this.binanceService.getKlines(
         this.symbol,
         '15m',
@@ -73,6 +71,19 @@ export class PmarpBbwpMacdStrategyService {
           await this.executeTradePhase1Buy();
         }
       }
+    }
+  }
+
+  @EnabledOnly()
+  async checkTasksForPhase2() {
+    const areActiveTradingDeals = await this.pbmDbService.exists({
+      status: 'HOLDING',
+    });
+
+    if (areActiveTradingDeals) {
+      await this.binanceService.testConnectivity();
+
+      await this.handleActiveTradingDeals();
     }
   }
 

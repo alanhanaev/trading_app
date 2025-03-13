@@ -9,12 +9,21 @@ export class StrategiesTasks {
     private readonly pBMStrategyService: PmarpBbwpMacdStrategyService,
   ) {}
 
-  // Every 15 minutes
+  // Every 15 minutes, starting from 5th minute
   @Cron('0 5-59/15 * * * *', {
     waitForCompletion: true,
   })
-  async handleSpotTasks() {
-    this.logger.log('StrategyTasksChecker was started');
-    await this.pBMStrategyService.strategyTasksChecker();
+  async handleSpotTasksPhase1() {
+    this.logger.log('Checking Tasks For Phase 1');
+    await this.pBMStrategyService.checkTasksForPhase1();
+  }
+
+  // Every 2 minutes
+  @Cron('0 */2 * * * *', {
+    waitForCompletion: true,
+  })
+  async handleSpotTasksPhase2() {
+    this.logger.log('Checking Tasks For Phase 2');
+    await this.pBMStrategyService.checkTasksForPhase2();
   }
 }
