@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { BinanceSpotService } from 'src/modules/binance/binance-spot.service';
 import { PbmStrategyDbService } from 'src/modules/db/pmb-strategy-db.service';
+import { CommonCalcService } from 'src/modules/strategies/common-calc.service';
 import { TelegramService } from 'src/modules/telegram/telegram.service';
 import config from 'src/config';
 import { Kline, OrderResponseFull } from 'binance';
@@ -20,8 +21,8 @@ import { PbmStatus, PbmStrategy } from '../db/schemas/pbm-strategy.schema';
 import { EnabledOnly } from '../../common/decorators/enabled-only';
 
 @Injectable()
-export class PmarpBbwpMacdStrategyService {
-  private readonly logger = new Logger(PmarpBbwpMacdStrategyService.name);
+export class PbmSpotStrategyService {
+  private readonly logger = new Logger(PbmSpotStrategyService.name);
   maxPrecision = 8;
   isEnabled = config.strategies.pbmSpot.isEnabled;
   paramVWMA = config.strategies.pbmSpot.paramVWMA;
@@ -42,6 +43,7 @@ export class PmarpBbwpMacdStrategyService {
   constructor(
     private binanceService: BinanceSpotService,
     private pbmDbService: PbmStrategyDbService,
+    private calc: CommonCalcService,
     private tgService: TelegramService,
   ) {}
 
@@ -58,7 +60,8 @@ export class PmarpBbwpMacdStrategyService {
         this.symbol,
         '15m',
       );
-      const { volumes, closePrices } = this.volumesAndClosesFromKlines(klines);
+      const { volumes, closePrices } =
+        this.calc.volumesAndClosesFromKlines(klines);
       const doWeNeedToTradePhase1 = this.doWeNeedToTradePhase1(
         volumes,
         closePrices,
@@ -126,7 +129,7 @@ export class PmarpBbwpMacdStrategyService {
         { errorMessages: errorMessage },
       );
       this.logger.error(errorMessage);
-      this.sendTgMessageError(errorMessage);
+      this.sendTgMsgError(errorMessage);
       return;
     }
 
@@ -159,7 +162,7 @@ export class PmarpBbwpMacdStrategyService {
       phase2ReceivedBaseAmount,
     });
     this.logger.log('doc', doc);
-    this.sendTgMessageSuccessTradePhase2({
+    this.sendTgMsgSuccessPhase2({
       side: order.side,
       symbol: this.symbol,
       receivedAmount: phase2ReceivedBaseAmount,
@@ -187,7 +190,7 @@ export class PmarpBbwpMacdStrategyService {
         { errorMessages: errorMessage },
       );
       this.logger.error(errorMessage);
-      this.sendTgMessageError(errorMessage);
+      this.sendTgMsgError(errorMessage);
       return;
     }
 
@@ -220,7 +223,7 @@ export class PmarpBbwpMacdStrategyService {
       phase2ReceivedQuoteAmount,
     });
     this.logger.log('doc', doc);
-    this.sendTgMessageSuccessTradePhase2({
+    this.sendTgMsgSuccessPhase2({
       side: order.side,
       symbol: this.symbol,
       receivedAmount: phase2ReceivedQuoteAmount,
@@ -252,7 +255,7 @@ export class PmarpBbwpMacdStrategyService {
     if (!isEnoughBalance) {
       const errorText = 'Is not enough balance for selling in phase 1';
       this.logger.error(errorText);
-      this.sendTgMessageError(errorText);
+      this.sendTgMsgError(errorText);
       return;
     }
 
@@ -284,7 +287,7 @@ export class PmarpBbwpMacdStrategyService {
       phase1ReceivedQuoteAmount,
     });
     this.logger.log('doc', doc);
-    this.sendTgMessageSuccessTradePhase1({
+    this.sendTgMsgSuccessPhase1({
       side: order.side,
       symbol: this.symbol,
       spentAmount: baseAssetAmount,
@@ -319,7 +322,7 @@ export class PmarpBbwpMacdStrategyService {
     if (!isEnoughBalance) {
       const errorText = 'Is not enough balance for buying in phase 1';
       this.logger.error(errorText);
-      this.sendTgMessageError(errorText);
+      this.sendTgMsgError(errorText);
       return;
     }
 
@@ -351,7 +354,7 @@ export class PmarpBbwpMacdStrategyService {
       phase1ReceivedBaseAmount,
     });
     this.logger.log('doc', doc);
-    this.sendTgMessageSuccessTradePhase1({
+    this.sendTgMsgSuccessPhase1({
       side: order.side,
       symbol: this.symbol,
       spentAmount: quoteAssetAmount,
@@ -362,22 +365,6 @@ export class PmarpBbwpMacdStrategyService {
       timestamp: order.workingTime,
     });
     return doc;
-  }
-
-  // TODO Remove this test code
-  async testStrategies() {
-    // Test For Sell/Short strategy
-    // const deal: PbmStrategy = await this.executeTradePhase1Sell();
-    // await new Promise((resolve) => setTimeout(resolve, 5000));
-    // if (deal) {
-    //   await this.executeTradePhase2Buy(deal);
-    // }
-    // Test For Buy/Long strategy
-    // const deal2: PbmStrategy = await this.executeTradePhase1Buy();
-    // await new Promise((resolve) => setTimeout(resolve, 5000));
-    // if (deal2) {
-    //   await this.executeTradePhase2Sell(deal2);
-    // }
   }
 
   /** Used for describing how many symbols we are able to specify for selling operation.
@@ -473,7 +460,7 @@ export class PmarpBbwpMacdStrategyService {
     return filter;
   }
 
-  sendTgMessageSuccessTradePhase1({
+  sendTgMsgSuccessPhase1({
     side,
     symbol,
     spentAmount,
@@ -499,8 +486,8 @@ export class PmarpBbwpMacdStrategyService {
       side.toLocaleLowerCase().slice(1);
 
     const text =
-      `${sideEmoji} <b>Phase 1 - ${sideFormatted} and holding</b>\n\n` +
-      `On spot ${symbol}\n` +
+      `<b>${sideEmoji} Spot strategy "BBWP+PMARP+MACD" for ${symbol}</b>\n\n` +
+      `Phase 1 - ${sideFormatted} and holding\n` +
       `Spent amount: ${spentAmount} ${spentAsset}\n` +
       `Received amount: ${receivedAmount} ${receivedAsset}\n` +
       `Order id: ${orderId} \n` +
@@ -508,7 +495,7 @@ export class PmarpBbwpMacdStrategyService {
     this.tgService.sendMessage(text);
   }
 
-  sendTgMessageSuccessTradePhase2({
+  sendTgMsgSuccessPhase2({
     side,
     symbol,
     receivedAmount,
@@ -530,22 +517,23 @@ export class PmarpBbwpMacdStrategyService {
       side.toLocaleLowerCase().slice(1);
 
     const text =
-      `${sideEmoji} <b>Phase 2 - ${sideFormatted} and finish</b>\n\n` +
-      `On spot ${symbol}\n` +
+      `<b>${sideEmoji} Spot strategy "BBWP+PMARP+MACD" for ${symbol}</b>\n\n` +
+      `Phase 2 - ${sideFormatted} and finish\n` +
       `Received amount: ${receivedAmount} ${receivedAsset}\n` +
       `Order id: ${orderId} \n` +
       `Time: ${timeFormatted} UTC`;
     this.tgService.sendMessage(text);
   }
 
-  sendTgMessageError(errorMessage: string) {
+  sendTgMsgError(errorMessage: string) {
     const text = `\u{2757} Error\n\n` + errorMessage;
     this.tgService.sendSystemMessage(text);
   }
 
-  sendTgMessageTradingTriggered(bbwp: number, pmarp: number, macd: number) {
+  sendTgMsgTradingTriggered(bbwp: number, pmarp: number, macd: number) {
     const text =
-      `\u{2705} The conditions coincided, trading was triggered\n\n` +
+      `<b>\u{2705} Spot strategy "BBWP+PMARP+MACD" for ${this.symbol}</b>\n\n` +
+      `The conditions coincided, trading was triggered\n` +
       `BBWP: ${bbwp}\n` +
       `PMARP: ${pmarp}\n` +
       `MACD: ${macd}\n`;
@@ -553,22 +541,22 @@ export class PmarpBbwpMacdStrategyService {
   }
 
   doWeNeedToTradePhase1(volumes: number[], closePrices: number[]): boolean {
-    const pmarp: number = this.calculate_PMARP(
+    const pmarp: number = this.calc.calculate_PMARP(
       closePrices,
       volumes,
       this.paramVWMA,
       this.paramPMARP,
     );
 
-    const bbwp: number = this.calculate_BBWP(
+    const bbwp: number = this.calc.calculate_BBWP(
       closePrices,
       this.paramSMA,
       this.paramBWWP,
     );
 
-    const ewm21: number[] = this.ewmAdjustTrue(closePrices, 21);
+    const ewm21: number[] = this.calc.ewmAdjustTrue(closePrices, 21);
 
-    const ewm55: number[] = this.ewmAdjustTrue(closePrices, 55);
+    const ewm55: number[] = this.calc.ewmAdjustTrue(closePrices, 55);
 
     const macd: number[] = ewm21.map((value, index) => value - ewm55[index]);
 
@@ -580,169 +568,8 @@ export class PmarpBbwpMacdStrategyService {
     const doWeeNeed = bbwp < 35 && pmarp < 15 && latestMACD > 0;
 
     if (doWeeNeed) {
-      this.sendTgMessageTradingTriggered(bbwp, pmarp, latestMACD);
+      this.sendTgMsgTradingTriggered(bbwp, pmarp, latestMACD);
     }
     return doWeeNeed;
-  }
-
-  volumesAndClosesFromKlines(klines: Kline[]): {
-    volumes: number[];
-    closePrices: number[];
-  } {
-    const volumes: number[] = klines.map(
-      (kline: Kline) => +new Big(kline[5]).toFixed(6),
-    );
-    const closePrices: number[] = klines.map(
-      (kline: Kline) => +new Big(kline[4]).toFixed(6),
-    );
-    return {
-      volumes,
-      closePrices,
-    };
-  }
-
-  calculate_PMAR(
-    closeList: number[],
-    volumeList: number[],
-    parameterVWMA: number,
-  ): number[] {
-    const closeVolumeMultiply: number[] = [];
-
-    // Array preparation C * V
-    for (let i = 0; i < closeList.length; i++) {
-      closeVolumeMultiply.push(closeList[i] * volumeList[i]);
-    }
-
-    // Sum C * V at one window for parameterVWMA
-    const closeVolumeMultiplySum: number[] = [];
-    for (let i = 0; i < closeList.length; i++) {
-      if (i >= parameterVWMA - 1) {
-        const sliceCV = closeVolumeMultiply.slice(
-          i - (parameterVWMA - 1),
-          i + 1,
-        );
-        closeVolumeMultiplySum.push(sliceCV.reduce((a, b) => a + b, 0));
-      }
-    }
-
-    // Sum V at one window for parameterVWMA
-    const volumeSum: number[] = [];
-    for (let i = 0; i < volumeList.length; i++) {
-      if (i >= parameterVWMA - 1) {
-        const sliceVol = volumeList.slice(i - (parameterVWMA - 1), i + 1);
-        volumeSum.push(sliceVol.reduce((a, b) => a + b, 0));
-      }
-    }
-
-    // Calculating VWMA for every bar, when there is enought data
-    const listVWMA: number[] = [];
-    for (let i = 0; i < volumeSum.length; i++) {
-      listVWMA.push(closeVolumeMultiplySum[i] / volumeSum[i]);
-    }
-
-    // PMAR = VWMA / ClosePrice
-    const slicedCloseList = closeList.slice(parameterVWMA - 1);
-
-    const listPMAR: number[] = [];
-    for (let i = 0; i < volumeSum.length; i++) {
-      listPMAR.push(listVWMA[i] / slicedCloseList[i]);
-    }
-
-    return listPMAR;
-  }
-
-  percentile(sampleList: number[], item: number): number {
-    const sortedSample = [...sampleList].sort((a, b) => a - b);
-    const place = sortedSample.indexOf(item);
-    return (place / sampleList.length) * 100;
-  }
-
-  ewmAdjustTrue(values: number[], span: number): number[] {
-    if (!values.length) return [];
-
-    const alpha = 2 / (span + 1);
-
-    // eslint-disable-next-line
-    const ewmArray: number[] = new Array(values.length).fill(NaN);
-
-    let weightedSum = 0;
-    let weightedFactor = 0;
-
-    for (let i = 0; i < values.length; i++) {
-      const x = values[i];
-      // We are updating sum and factor
-      weightedSum = weightedSum * (1 - alpha) + alpha * x;
-      weightedFactor = weightedFactor * (1 - alpha) + alpha;
-      // Summary EWM:
-      ewmArray[i] = weightedSum / weightedFactor;
-    }
-
-    return ewmArray;
-  }
-
-  calculate_PMARP(
-    closeList: number[],
-    volumeList: number[],
-    parameterVWMA: number,
-    parameterPMARP: number,
-  ): number {
-    // Getting array PMAR
-    const listPMAR = this.calculate_PMAR(closeList, volumeList, parameterVWMA);
-    parameterVWMA = parameterVWMA - 1;
-
-    const answerList: number[] = [];
-
-    // Fill first elements like NaN (no data for procentile)
-    for (let i = 0; i < parameterVWMA + parameterPMARP; i++) {
-      answerList.push(NaN);
-    }
-
-    // Calculating PMARP (percentile) for every item, starting from (parameterVWMA+parameterPMARP)
-    for (let i = parameterVWMA + parameterPMARP; i < listPMAR.length; i++) {
-      const sampleList = listPMAR.slice(i - parameterPMARP, i);
-      const p = this.percentile(sampleList, listPMAR[i - 1]);
-      answerList.push(p);
-    }
-
-    // Return last available value
-    return answerList[answerList.length - 1];
-  }
-
-  calculate_BBWP(
-    closeList: number[],
-    parameterSMA: number,
-    parameterBBWP: number,
-  ): number {
-    parameterSMA = parameterSMA - 1;
-
-    // Calculating Bollinger Band Width (BBW) = 4 * std / ClosePrice
-    // std is counting for window parameterSMA
-    const listBBW: number[] = [];
-    for (let i = 0; i < closeList.length; i++) {
-      if (i >= parameterSMA - 1) {
-        const sample = closeList.slice(i - (parameterSMA - 1), i + 1);
-        const mean = sample.reduce((acc, val) => acc + val, 0) / parameterSMA;
-        const variance =
-          sample.reduce((acc, val) => acc + (val - mean) ** 2, 0) /
-          parameterSMA;
-        const stddev = Math.sqrt(variance);
-
-        listBBW.push((4 * stddev) / closeList[i]);
-      }
-    }
-
-    // Now we are calculating BBW (BBWP)
-    const answerList: number[] = [];
-    for (let i = 0; i < parameterSMA + parameterBBWP; i++) {
-      answerList.push(NaN);
-    }
-
-    for (let i = parameterSMA + parameterBBWP; i < listBBW.length; i++) {
-      const sampleList = listBBW.slice(i - parameterBBWP, i);
-      const p = this.percentile(sampleList, listBBW[i - 1]);
-      answerList.push(p);
-    }
-
-    return answerList.slice(-1)[0];
   }
 }
