@@ -21,9 +21,27 @@ interface PbmSpot {
   baseAssetMinValue?: string;
 }
 
+interface MacdFeatures {
+  isEnabled: boolean;
+  symbol: string;
+  baseAsset: string;
+  quoteAsset: string;
+  marginAsset: string;
+  assetValueType: 'fixed' | 'percent';
+  marginAssetValue: string; // Just string, if assetValueType='percent', value will be from '0' to '100'
+  leverage: number;
+  timeoutBetweenTradingMin: number;
+}
+
 const pbmSpot: PbmSpot | null =
   process.env.STRATEGY_PBM_SPOT && process.env.STRATEGY_PBM_SPOT !== ''
     ? (JSON.parse(process.env.STRATEGY_PBM_SPOT) as PbmSpot)
+    : null;
+
+const macdFeatures: MacdFeatures | null =
+  process.env.STRATEGY_MACD_FEATURES &&
+  process.env.STRATEGY_MACD_FEATURES !== ''
+    ? (JSON.parse(process.env.STRATEGY_MACD_FEATURES) as MacdFeatures)
     : null;
 
 interface Config {
@@ -46,6 +64,7 @@ interface Config {
   };
   strategies: {
     pbmSpot: PbmSpot;
+    macdFeatures: MacdFeatures;
   };
 }
 
@@ -92,6 +111,17 @@ export default {
             baseAssetMinValue: pbmSpot?.baseAssetMinValue,
           }
         : {}),
+    },
+    macdFeatures: {
+      isEnabled: macdFeatures !== null,
+      symbol: macdFeatures?.symbol,
+      baseAsset: macdFeatures?.baseAsset,
+      quoteAsset: macdFeatures?.quoteAsset,
+      marginAsset: macdFeatures?.marginAsset,
+      assetValueType: macdFeatures?.assetValueType,
+      marginAssetValue: macdFeatures?.marginAssetValue,
+      leverage: macdFeatures?.leverage,
+      timeoutBetweenTradingMin: macdFeatures?.timeoutBetweenTradingMin,
     },
   },
 } as Config;

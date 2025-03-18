@@ -9,17 +9,24 @@ import {
   ModeChangeResult,
   NewFuturesOrderParams,
   NewOrderResult,
+  OrderResult,
   PositionModeParams,
   PositionModeResponse,
+  SetLeverageResult,
   SymbolConfig,
   UserForceOrder,
 } from 'binance/lib/types/futures';
-import { BasicSymbolParam } from 'binance/lib/types/shared';
+import {
+  BasicSymbolParam,
+  GetOrderParams,
+  Kline,
+  KlinesParams,
+} from 'binance/lib/types/shared';
 
 @Injectable()
 export class BinanceFeaturesService {
   private readonly logger = new Logger(BinanceFeaturesService.name);
-  private readonly binanceClient: USDMClient;
+  readonly binanceClient: USDMClient;
   private readonly symbol: string = 'ETHUSDT';
 
   constructor(private binanceApiService: BinanceApiService) {
@@ -32,12 +39,19 @@ export class BinanceFeaturesService {
     return await this.binanceClient.getSymbolPriceTicker(params);
   }
 
+  async testConnectivity(): Promise<object> {
+    return await this.binanceClient.testConnectivity();
+  }
+
   async submitNewOrder(params: NewFuturesOrderParams): Promise<NewOrderResult> {
     return await this.binanceClient.submitNewOrder(params);
   }
 
-  async setLeverage(symbol: string, leverage: number) {
-    await this.binanceClient.setLeverage({
+  async setLeverage(
+    symbol: string,
+    leverage: number,
+  ): Promise<SetLeverageResult> {
+    return await this.binanceClient.setLeverage({
       symbol,
       leverage,
     });
@@ -87,5 +101,17 @@ export class BinanceFeaturesService {
 
   async getPositionsV3(symbol: string): Promise<FuturesPositionV3[]> {
     return await this.binanceClient.getPositionsV3({ symbol });
+  }
+
+  async getExchangeInfo(): Promise<FuturesExchangeInfo> {
+    return await this.binanceClient.getExchangeInfo();
+  }
+
+  async getKlines(params: KlinesParams): Promise<Kline[]> {
+    return await this.binanceClient.getKlines(params);
+  }
+
+  async getOrder(params: GetOrderParams): Promise<OrderResult> {
+    return await this.binanceClient.getOrder(params);
   }
 }
