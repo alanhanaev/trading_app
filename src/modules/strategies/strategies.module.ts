@@ -1,6 +1,8 @@
 import { Global, Module } from '@nestjs/common';
-import { PmarpBbwpMacdStrategyService } from 'src/modules/strategies/pmarp-bbwp-macd-strategy.service';
+import { PbmSpotStrategyService } from 'src/modules/strategies/pbm-spot-strategy.service';
+import { MacdFeaturesStrategyService } from 'src/modules/strategies/macd-features-strategy.service';
 import { StrategiesTasks } from 'src/modules/strategies/strategies.tasks';
+import { CommonCalcService } from 'src/modules/strategies/common-calc.service';
 import { DbModule } from 'src/modules/db/db.module';
 import { BinanceModule } from 'src/modules/binance/binance.module';
 import { TelegramModule } from 'src/modules/telegram/telegram.module';
@@ -9,7 +11,12 @@ import { TelegramModule } from 'src/modules/telegram/telegram.module';
 @Module({
   imports: [DbModule, BinanceModule, TelegramModule],
   controllers: [],
-  providers: [PmarpBbwpMacdStrategyService, StrategiesTasks],
+  providers: [
+    PbmSpotStrategyService,
+    MacdFeaturesStrategyService,
+    StrategiesTasks,
+    CommonCalcService,
+  ],
   exports: [],
 })
 export class StrategiesModule {}
