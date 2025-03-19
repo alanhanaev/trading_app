@@ -33,8 +33,8 @@ export class StrategiesTasks {
     await this.pbmStrategyService.checkTasksForPhase2();
   }
 
-  // Every 15 minutes, starting from 10th minute
-  @Cron('0 10-59/15 * * * *', {
+  // Every 4 hours, starting from 10th minute
+  @Cron('0 10 */4 * * *', {
     waitForCompletion: true,
   })
   async handleFuturesTasks() {
