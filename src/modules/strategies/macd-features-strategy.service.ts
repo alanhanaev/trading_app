@@ -260,8 +260,6 @@ export class MacdFeaturesStrategyService {
 
     const latestMACD: number = macd[macd.length - 1];
 
-    console.log('macd', macd.slice(-20));
-
     const side = latestMACD > 0 ? 'LONG' : 'SHORT';
 
     this.logger.log('Features - Calculations', { side, latestMACD });
