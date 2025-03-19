@@ -80,6 +80,32 @@ export class CommonCalcService {
     return (place / sampleList.length) * 100;
   }
 
+  /** Calculating Simple Moving Average (SMA) for all close price items
+   * @param values
+   * @param period
+   */
+  calculateSMA(values: number[], period: number): number[] {
+    if (!values.length) return [];
+
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+    const smaArray: number[] = new Array(values.length).fill(NaN);
+    let sum = 0;
+
+    for (let i = 0; i < values.length; i++) {
+      const x = values[i];
+      sum += x;
+
+      if (i < period) {
+        smaArray[i] = sum / (i + 1);
+      } else {
+        sum -= values[i - period];
+        smaArray[i] = sum / period;
+      }
+    }
+
+    return smaArray;
+  }
+
   ewmAdjustTrue(values: number[], span: number): number[] {
     if (!values.length) return [];
 
