@@ -50,7 +50,7 @@ export class MacdFeaturesStrategyService {
 
       const klines: Kline[] = await this.binanceService.getKlines({
         symbol: this.symbol,
-        interval: '15m',
+        interval: '4h',
       });
       const positions: FuturesPositionV3[] =
         await this.binanceService.getPositionsV3(this.symbol);
@@ -252,11 +252,11 @@ export class MacdFeaturesStrategyService {
   }
 
   calcPositionSideToTrade(closePrices: number[]): 'SHORT' | 'LONG' {
-    const ewm12: number[] = this.calc.ewmAdjustTrue(closePrices, 12);
+    const sma12: number[] = this.calc.calculateSMA(closePrices, 12);
 
-    const ewm22: number[] = this.calc.ewmAdjustTrue(closePrices, 22);
+    const sma22: number[] = this.calc.calculateSMA(closePrices, 22);
 
-    const macd: number[] = ewm12.map((value, index) => value - ewm22[index]);
+    const macd: number[] = sma12.map((value, index) => value - sma22[index]);
 
     const latestMACD: number = macd[macd.length - 1];
 
