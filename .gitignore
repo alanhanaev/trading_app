@@ -403,3 +403,5 @@ dist
 
 # Но оставить .env
 !.env
+
+data-examples/

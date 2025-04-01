@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { BinanceSpotService } from 'src/modules/binance/binance-spot.service';
 import { PbmStrategyDbService } from 'src/modules/db/pmb-strategy-db.service';
-import { CommonCalcService } from 'src/modules/strategies/common-calc.service';
+import { CommonCalcService } from 'src/modules/strategies/services/common-calc.service';
 import { TelegramService } from 'src/modules/telegram/telegram.service';
 import config from 'src/config';
 import { Kline, OrderResponseFull } from 'binance';
@@ -17,12 +17,12 @@ import {
   SymbolLotSizeFilter,
   SymbolPriceFilter,
 } from 'binance/lib/types/shared';
-import { PbmStatus, PbmStrategy } from '../db/schemas/pbm-strategy.schema';
-import { EnabledOnly } from '../../common/decorators/enabled-only';
+import { PbmStatus, PbmStrategy } from '../../db/schemas/pbm-strategy.schema';
+import { EnabledOnly } from '../../../common/decorators/enabled-only';
 
 @Injectable()
-export class PbmSpotStrategyService {
-  private readonly logger = new Logger(PbmSpotStrategyService.name);
+export class SpotPbmStrategyService {
+  private readonly logger = new Logger(SpotPbmStrategyService.name);
   maxPrecision = 8;
   isEnabled = config.strategies.pbmSpot.isEnabled;
   paramVWMA = config.strategies.pbmSpot.paramVWMA;
@@ -122,7 +122,7 @@ export class PbmSpotStrategyService {
     );
 
     if (!isEnoughBalance) {
-      const errorMessage = `Is not enough balance in phase 2. Deal id=${deal.id}, free balance=${quoteAssetInfo.free} ${this.quoteAsset}, required balance=${deal.phase1ReceivedQuoteAmount} ${this.quoteAsset}`;
+      const errorMessage = `Spot PBM - Is not enough balance in phase 2. Deal id=${deal.id}, free balance=${quoteAssetInfo.free} ${this.quoteAsset}, required balance=${deal.phase1ReceivedQuoteAmount} ${this.quoteAsset}`;
       await this.pbmDbService.update(
         deal._id as string,
         { status: PbmStatus.Error },
@@ -161,7 +161,7 @@ export class PbmSpotStrategyService {
       phase2OrigBaseAssetAmount: deal.phase1ReceivedQuoteAmount,
       phase2ReceivedBaseAmount,
     });
-    this.logger.log('doc', doc);
+    this.logger.log('Spot PBM - doc', doc);
     this.sendTgMsgSuccessPhase2({
       side: order.side,
       symbol: this.symbol,
@@ -183,7 +183,7 @@ export class PbmSpotStrategyService {
     );
 
     if (!isEnoughBalance) {
-      const errorMessage = `Is not enough balance in phase 2. Deal id=${deal.id}, free balance=${baseAssetInfo.free} ${this.baseAsset}, required balance=${deal.phase1ReceivedBaseAmount} ${this.baseAsset}`;
+      const errorMessage = `Spot PBM - Is not enough balance in phase 2. Deal id=${deal.id}, free balance=${baseAssetInfo.free} ${this.baseAsset}, required balance=${deal.phase1ReceivedBaseAmount} ${this.baseAsset}`;
       await this.pbmDbService.update(
         deal._id as string,
         { status: PbmStatus.Error },
@@ -222,7 +222,7 @@ export class PbmSpotStrategyService {
       phase2OrigBaseAssetAmount: baseAssetAmount,
       phase2ReceivedQuoteAmount,
     });
-    this.logger.log('doc', doc);
+    this.logger.log('Spot PBM - doc', doc);
     this.sendTgMsgSuccessPhase2({
       side: order.side,
       symbol: this.symbol,
@@ -253,7 +253,8 @@ export class PbmSpotStrategyService {
       new Big(amount).gte(this.baseAssetMinValue);
 
     if (!isEnoughBalance) {
-      const errorText = 'Is not enough balance for selling in phase 1';
+      const errorText =
+        'Spot PBM - Is not enough balance for selling in phase 1';
       this.logger.error(errorText);
       this.sendTgMsgError(errorText);
       return;
@@ -286,7 +287,7 @@ export class PbmSpotStrategyService {
       phase1OrigBaseAssetAmount: baseAssetAmount,
       phase1ReceivedQuoteAmount,
     });
-    this.logger.log('doc', doc);
+    this.logger.log('Spot PBM - doc', doc);
     this.sendTgMsgSuccessPhase1({
       side: order.side,
       symbol: this.symbol,
@@ -320,7 +321,8 @@ export class PbmSpotStrategyService {
       new Big(amount).gte(this.quoteAssetMinValue);
 
     if (!isEnoughBalance) {
-      const errorText = 'Is not enough balance for buying in phase 1';
+      const errorText =
+        'Spot PBM - Is not enough balance for buying in phase 1';
       this.logger.error(errorText);
       this.sendTgMsgError(errorText);
       return;
@@ -353,7 +355,7 @@ export class PbmSpotStrategyService {
       phase1OrigQuoteAssetAmount: quoteAssetAmount,
       phase1ReceivedBaseAmount,
     });
-    this.logger.log('doc', doc);
+    this.logger.log('Spot PBM - doc', doc);
     this.sendTgMsgSuccessPhase1({
       side: order.side,
       symbol: this.symbol,
@@ -562,7 +564,7 @@ export class PbmSpotStrategyService {
 
     const latestMACD: number = macd[macd.length - 1];
 
-    this.logger.log('Calculated values', { bbwp, pmarp, latestMACD });
+    this.logger.log('Spot PBM - Calculated items', { bbwp, pmarp, latestMACD });
 
     // Если BBWP < 35 и PMARP < 15 и если macd(value) > 0, В этот момент продаем ETH и покупаем обратно через 3 часа
     const doWeeNeed = bbwp < 35 && pmarp < 15 && latestMACD > 0;

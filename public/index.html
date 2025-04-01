@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Crypto Chart</title>
+  <!-- Подключаем lightweight-charts через CDN -->
+  <script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+</head>
+<body>
+<h1>График криптовалюты (BTCUSDT)</h1>
+<div id="chart" style="width: 800px; height: 600px;"></div>
+<script>
+  // Функция для получения данных графика с сервера
+  async function fetchChartData() {
+    const response = await fetch('/api/chart-data');
+    return await response.json();
+  }
+
+  // Рендерим график
+  async function renderChart() {
+    const data = await fetchChartData();
+    console.log('data', data)
+
+    // Создаем график
+    const chart = LightweightCharts.createChart(document.getElementById('chart'), { width: 800, height: 600 });
+
+    // Отрисовываем свечной график
+    const candleSeries = chart.addSeries(LightweightCharts.CandlestickSeries, { upColor: '#26a69a', downColor: '#ef5350', borderVisible: false, wickUpColor: '#26a69a', wickDownColor: '#ef5350' });
+    candleSeries.setData(data.candles);
+
+  //   // Отрисовываем линию поддержки (синяя)
+  //   const supportSeries = chart.addLineSeries({ color: 'blue', lineWidth: 2 });
+  //   supportSeries.setData(data.supportLine);
+  //
+  //   // Отрисовываем линию сопротивления (красная)
+  //   const resistanceSeries = chart.addLineSeries({ color: 'red', lineWidth: 2 });
+  //   resistanceSeries.setData(data.resistanceLine);
+  }
+
+  renderChart();
+</script>
+</body>
+</html>

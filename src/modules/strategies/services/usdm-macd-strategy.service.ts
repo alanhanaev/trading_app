@@ -15,15 +15,15 @@ import { Kline, SymbolLotSizeFilter } from 'binance/lib/types/shared';
 import { CommonCalcService } from './common-calc.service';
 import { SymbolPrice } from 'binance';
 import Big from 'big.js';
-import { MacdStrategyDbService } from '../db/macd-strategy-db.service';
-import { TelegramService } from '../telegram/telegram.service';
-import { MacdStatus, OrderType } from '../db/schemas/macd-strategy.schema';
+import { MacdStrategyDbService } from '../../db/macd-strategy-db.service';
+import { TelegramService } from '../../telegram/telegram.service';
+import { MacdStatus, OrderType } from '../../db/schemas/macd-strategy.schema';
 import * as dayjs from 'dayjs';
-import { EnabledOnly } from '../../common/decorators/enabled-only';
+import { EnabledOnly } from '../../../common/decorators/enabled-only';
 
 @Injectable()
-export class MacdFeaturesStrategyService {
-  private readonly logger = new Logger(MacdFeaturesStrategyService.name);
+export class UsdmMacdStrategyService {
+  private readonly logger = new Logger(UsdmMacdStrategyService.name);
   isEnabled = config.strategies.macdFeatures.isEnabled;
   maxPrecision = 8;
   symbol = config.strategies.macdFeatures.symbol;
@@ -58,7 +58,7 @@ export class MacdFeaturesStrategyService {
       const onlyOneSidePositions: boolean =
         this.areOnlyOneSidePositions(positions);
       if (!onlyOneSidePositions || positions.length > 1) {
-        const errorMsg = `Error, were opened more then one side futures position or more then 2 positions opened ${this.symbol}`;
+        const errorMsg = `USDⓈ-M Futures - Error, were opened more then one side futures position or more then 2 positions opened ${this.symbol}`;
         this.logger.error(errorMsg);
         this.sendTgMessageError(errorMsg);
         return;
@@ -87,14 +87,14 @@ export class MacdFeaturesStrategyService {
       }
     } catch (e) {
       this.logger.error(e);
-      this.sendTgMessageError('Futures Error - Check it in logs');
+      this.sendTgMessageError('USDⓈ-M Futures Error - Check it in logs');
     }
   }
 
   async openPosition(side: 'BUY' | 'SELL') {
     const settingsPrepared: boolean = await this.prepareSettings();
     if (!settingsPrepared) {
-      const errorMsg = `Open Position - Leverage or hedge mode wasn't set`;
+      const errorMsg = `USDⓈ-M Futures - Open position, leverage or hedge mode wasn't set`;
       this.logger.error(errorMsg);
       this.sendTgMessageError(errorMsg);
       return;
@@ -135,7 +135,7 @@ export class MacdFeaturesStrategyService {
       .toFixed(decimals, Big.roundDown);
 
     if (new Big(baseAssetAmount).lte(0)) {
-      const errorMsg = 'Amount less then required minimal';
+      const errorMsg = 'USDⓈ-M Futures - Amount less then required minimal';
       this.logger.error(errorMsg, {
         baseAssetAmount,
         usdcBalance: usdcItem.availableBalance,
@@ -190,7 +190,7 @@ export class MacdFeaturesStrategyService {
   async closePositions(): Promise<boolean> {
     const settingsPrepared: boolean = await this.prepareSettings();
     if (!settingsPrepared) {
-      const errorMsg = `Close Positions - Leverage or hedge mode wasn't set`;
+      const errorMsg = `USDⓈ-M Futures - Close positions, leverage or hedge mode wasn't set`;
       this.logger.error(errorMsg);
       this.sendTgMessageError(errorMsg);
       return false;
@@ -262,7 +262,7 @@ export class MacdFeaturesStrategyService {
 
     const side = latestMACD > 0 ? 'LONG' : 'SHORT';
 
-    this.logger.log('Features - Calculations', { side, latestMACD });
+    this.logger.log('USDⓈ-M Futures - Calculated items', { side, latestMACD });
 
     return side;
   }
@@ -294,7 +294,9 @@ export class MacdFeaturesStrategyService {
 
     // Timeout for cancelling through maxWaitTime
     const timeout = setTimeout(() => {
-      deferred.reject(new Error('Timeout waiting for order execution'));
+      deferred.reject(
+        new Error('USDⓈ-M Futures - Timeout waiting for order execution'),
+      );
       clearInterval(interv);
     }, maxWaitTime);
 
@@ -363,7 +365,7 @@ export class MacdFeaturesStrategyService {
     const timeFormatted = dayjs(timestamp).format('MMMM D, YYYY h:mm A');
 
     const text =
-      `<b>${sideEmoji} Futures strategy "MACD" for ${symbol}</b> \n\n` +
+      `<b>${sideEmoji} USDⓈ-M Futures strategy "MACD" for ${symbol}</b> \n\n` +
       `${orderType === OrderType.OpenPosition ? 'Opening' : 'Closing'} ${positionSide} position\n` +
       `Average price: ${avgPrice} ${this.quoteAsset}\n` +
       `Executed quantity: ${executedQty} ${this.baseAsset}\n` +
