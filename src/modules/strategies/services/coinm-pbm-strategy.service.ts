@@ -46,10 +46,10 @@ export class CoinMPbmStrategyService {
     private tgService: TelegramService,
   ) {}
 
-  @EnabledOnly()
-  async testRun() {
-    await this.checkTasksForPhase1();
-  }
+  // @EnabledOnly()
+  // async testRun() {
+  //   await this.checkTasksForPhase1();
+  // }
 
   @EnabledOnly()
   async checkTasksForPhase1() {
@@ -91,7 +91,7 @@ export class CoinMPbmStrategyService {
         status: 'HOLDING',
       });
 
-    if (activeTradingDeals.length > 0) {
+    if (activeTradingDeals.length > 1) {
       const errorMsg = `COIN-M Futures - more than one holding records in db`;
       this.logger.error(errorMsg);
       this.sendTgMsgError(errorMsg);
@@ -140,7 +140,7 @@ export class CoinMPbmStrategyService {
         this.sendTgMsgError(errorMsg);
         return null;
       }
-      await this.executeTradePhase2ClosePosition(deal, positions[0]);
+      await this.executeTradePhase2ClosePosition(deal, openedPositions[0]);
     }
   }
 
@@ -223,11 +223,12 @@ export class CoinMPbmStrategyService {
       phase1Timestamp: filledOrder.updateTime,
       phase1OrigQty: filledOrder.origQty.toString(),
     });
+    this.logger.log('COIN-M Futures - doc', doc);
     this.sendTgMsgSuccessPhase1({
-      side: order.side,
+      side: filledOrder.side,
       symbol: this.symbol,
-      orderId: order.orderId,
-      timestamp: order.updateTime,
+      orderId: filledOrder.orderId,
+      timestamp: filledOrder.updateTime,
       origQty: filledOrder.origQty.toString(),
     });
     return doc;
@@ -275,6 +276,13 @@ export class CoinMPbmStrategyService {
         phase2OrigQty: filledOrder.origQty.toString(),
       });
       this.logger.log('COIN-M Futures - doc', doc);
+      this.sendTgMsgSuccessPhase2({
+        side: filledOrder.side,
+        symbol: this.symbol,
+        orderId: filledOrder.orderId,
+        timestamp: filledOrder.updateTime,
+        origQty: filledOrder.origQty.toString(),
+      });
       return true;
     }
     return false;
@@ -410,11 +418,13 @@ export class CoinMPbmStrategyService {
     timestamp: number;
     origQty: string;
   }) {
-    const sideEmoji = side === 'BUY' ? '\u{1F4C8}' : '\u{1F4C9}';
+    const positionSide: 'LONG' | 'SHORT' = side === 'SELL' ? 'SHORT' : 'LONG';
+
+    const sideEmoji = positionSide === 'LONG' ? '\u{1F4C8}' : '\u{1F4C9}';
     const timeFormatted = dayjs(timestamp).format('MMMM D, YYYY h:mm A');
     const sideFormatted =
-      side.toLocaleLowerCase().charAt(0).toUpperCase() +
-      side.toLocaleLowerCase().slice(1);
+      positionSide.toLocaleLowerCase().charAt(0).toUpperCase() +
+      positionSide.toLocaleLowerCase().slice(1);
 
     const text =
       `<b>${sideEmoji} COIN-M Futures strategy "BBWP+PMARP+MACD" for ${symbol}</b>\n\n` +
@@ -429,28 +439,24 @@ export class CoinMPbmStrategyService {
   sendTgMsgSuccessPhase2({
     side,
     symbol,
-    receivedAmount,
-    receivedAsset,
     orderId,
     timestamp,
+    origQty,
   }: {
     side: 'SELL' | 'BUY';
     symbol: string;
-    receivedAmount: string;
-    receivedAsset: string;
     orderId: number;
     timestamp: number;
+    origQty: string;
   }) {
     const sideEmoji = side === 'BUY' ? '\u{1F4C8}' : '\u{1F4C9}';
     const timeFormatted = dayjs(timestamp).format('MMMM D, YYYY h:mm A');
-    const sideFormatted =
-      side.toLocaleLowerCase().charAt(0).toUpperCase() +
-      side.toLocaleLowerCase().slice(1);
 
     const text =
       `<b>${sideEmoji} COIN-M Futures strategy "BBWP+PMARP+MACD" for ${symbol}</b>\n\n` +
-      `Phase 2 - ${sideFormatted} and finish\n` +
-      `Received amount: ${receivedAmount} ${receivedAsset}\n` +
+      `Phase 2 - Close position \n` +
+      `Contracts quantity: ${origQty}\n` +
+      `Contract price: ${this.contractSize} ${this.quoteAsset}\n` +
       `Order id: ${orderId} \n` +
       `Time: ${timeFormatted} UTC`;
     this.tgService.sendMessage(text);

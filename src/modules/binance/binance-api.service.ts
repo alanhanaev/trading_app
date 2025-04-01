@@ -27,8 +27,8 @@ export class BinanceApiService {
     });
 
     this.binanceCoinMClient = new CoinMClient({
-      api_key: config.binance.apiKey,
-      api_secret: config.binance.apiSecret,
+      api_key: config.binance.apiKey2,
+      api_secret: config.binance.apiSecret2,
     });
   }
 

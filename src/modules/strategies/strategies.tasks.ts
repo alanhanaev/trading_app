@@ -68,11 +68,11 @@ export class StrategiesTasks {
     await this.coinMPbmStrategy.checkTasksForPhase2();
   }
 
-  @Cron('*/15 * * * * *', {
-    waitForCompletion: true,
-  })
-  async coinMTestTasks() {
-    this.logger.log('Futures CoinM - Checking Tasks');
-    await this.coinMPbmStrategy.testRun();
-  }
+  // @Cron('*/15 * * * * *', {
+  //   waitForCompletion: true,
+  // })
+  // async coinMTestTasks() {
+  //   this.logger.log('Futures CoinM - Checking Tasks');
+  //   await this.coinMPbmStrategy.testRun();
+  // }
 }

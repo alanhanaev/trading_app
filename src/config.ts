@@ -76,6 +76,8 @@ interface Config {
   binance: {
     apiKey: string;
     apiSecret: string;
+    apiKey2: string;
+    apiSecret2: string;
   };
   telegram: {
     botToken: string;
@@ -101,6 +103,8 @@ export default {
   binance: {
     apiKey: process.env.BINANCE_API_KEY,
     apiSecret: process.env.BINANCE_API_SECRET,
+    apiKey2: process.env.BINANCE_API_KEY_2,
+    apiSecret2: process.env.BINANCE_API_SECRET_2,
   },
   telegram: {
     botToken: process.env.TG_BOT_TOKEN,
