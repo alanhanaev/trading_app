@@ -2,7 +2,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { BinanceSpotService } from 'src/modules/binance/binance-spot.service';
 import { Kline } from 'binance';
 import config from 'src/config';
-import { openBrowser } from '../../helpers/open-url';
+import { openBrowser } from '../../../helpers/open-url';
 
 interface Candle {
   time: number;
@@ -42,7 +42,7 @@ export class TrendLinesStrategyService implements OnModuleInit {
 
   onModuleInit() {
     if (config.env !== 'production') {
-      openBrowser(`http://localhost:${config.http.port}`);
+      // openBrowser(`http://localhost:${config.http.port}`);
     }
   }
 }

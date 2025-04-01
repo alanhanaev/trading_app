@@ -1,5 +1,5 @@
 import { Controller, Get } from '@nestjs/common';
-import { TrendLinesStrategyService } from './trend-lines-strategy.service';
+import { TrendLinesStrategyService } from '../services/trend-lines-strategy.service';
 
 @Controller('api/chart-data')
 export class TrendLinesStrategyController {

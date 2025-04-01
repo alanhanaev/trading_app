@@ -21,6 +21,22 @@ interface PbmSpot {
   baseAssetMinValue?: string;
 }
 
+interface CoinMPbm {
+  isEnabled: boolean;
+  paramVWMA: number;
+  paramPMARP: number;
+  paramSMA: number;
+  paramBWWP: number;
+  symbol: string;
+  baseAsset: string;
+  quoteAsset: string;
+  leverage: number;
+  positionSide: 'LONG' | 'SHORT';
+  contractSize: number;
+  assetValueType: 'percent'; // only percent supported
+  marginAssetValue: string;
+}
+
 interface MacdFeatures {
   isEnabled: boolean;
   symbol: string;
@@ -44,6 +60,11 @@ const macdFeatures: MacdFeatures | null =
     ? (JSON.parse(process.env.STRATEGY_MACD_FEATURES) as MacdFeatures)
     : null;
 
+const coinMPbm: CoinMPbm | null =
+  process.env.STRATEGY_COINM_PBM && process.env.STRATEGY_COINM_PBM !== ''
+    ? (JSON.parse(process.env.STRATEGY_COINM_PBM) as CoinMPbm)
+    : null;
+
 interface Config {
   env: string;
   http: {
@@ -65,6 +86,7 @@ interface Config {
   strategies: {
     pbmSpot: PbmSpot;
     macdFeatures: MacdFeatures;
+    coinMPbm: CoinMPbm;
   };
 }
 
@@ -122,6 +144,21 @@ export default {
       marginAssetValue: macdFeatures?.marginAssetValue,
       leverage: macdFeatures?.leverage,
       timeoutBetweenTradingMin: macdFeatures?.timeoutBetweenTradingMin,
+    },
+    coinMPbm: {
+      isEnabled: coinMPbm !== null,
+      paramVWMA: coinMPbm?.paramVWMA,
+      paramPMARP: coinMPbm?.paramPMARP,
+      paramSMA: coinMPbm?.paramSMA,
+      paramBWWP: coinMPbm?.paramBWWP,
+      symbol: coinMPbm?.symbol,
+      baseAsset: coinMPbm?.baseAsset,
+      quoteAsset: coinMPbm?.quoteAsset,
+      leverage: coinMPbm.leverage,
+      contractSize: coinMPbm.contractSize,
+      positionSide: coinMPbm?.positionSide,
+      assetValueType: coinMPbm?.assetValueType,
+      marginAssetValue: coinMPbm?.marginAssetValue,
     },
   },
 } as Config;
