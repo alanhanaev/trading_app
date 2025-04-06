@@ -2146,10 +2146,10 @@ bin-version@^6.0.0:
     execa "^5.0.0"
     find-versions "^5.0.0"
 
-binance@2.15.14:
-  version "2.15.14"
-  resolved "https://registry.yarnpkg.com/binance/-/binance-2.15.14.tgz#b6a6e0892b284156c0e61c871b2eb0a79075290f"
-  integrity sha512-Tggj8A1Q+CryRGbCDrdhGDxsf0kmz1HkNtVgX7VzBUn5fd07VCUxPgg+NUCyTuaF10QIDe6plHHS1jKzeRNK3g==
+binance@2.15.16:
+  version "2.15.16"
+  resolved "https://registry.yarnpkg.com/binance/-/binance-2.15.16.tgz#0da3e7f6e9a7663d959b79027cacb5be0f349963"
+  integrity sha512-anU9EaeJX0Fivu5CcogHegOorXiRDEzjcQV0HGaTg8h8KWybJgoPjxJZAxEeTBn0jJSzV2hSMiDwvFcnAYqxLA==
   dependencies:
     axios "^1.6.2"
     isomorphic-ws "^4.0.1"

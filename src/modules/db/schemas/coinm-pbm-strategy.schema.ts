@@ -72,6 +72,9 @@ export class CoinMPbmStrategy extends Document {
   @Prop({ type: String })
   phase1OrigQty: string; // Count of contracts
 
+  @Prop({ type: String })
+  phase1CumBase: string; // Currency amount with commission
+
   @Prop({ type: Number })
   phase2OrderId: number;
 
@@ -93,6 +96,9 @@ export class CoinMPbmStrategy extends Document {
 
   @Prop({ type: String })
   phase2OrigQty: string; // Count of contracts
+
+  @Prop({ type: String })
+  phase2CumBase: string; // Currency amount with commission
 }
 
 export const CoinMPbmStrategySchema =

@@ -27,6 +27,7 @@ interface CoinMPbm {
   paramPMARP: number;
   paramSMA: number;
   paramBWWP: number;
+  exitDurationMinutes: number;
   symbol: string;
   baseAsset: string;
   quoteAsset: string;
@@ -155,6 +156,7 @@ export default {
       paramPMARP: coinMPbm?.paramPMARP,
       paramSMA: coinMPbm?.paramSMA,
       paramBWWP: coinMPbm?.paramBWWP,
+      exitDurationMinutes: coinMPbm?.exitDurationMinutes,
       symbol: coinMPbm?.symbol,
       baseAsset: coinMPbm?.baseAsset,
       quoteAsset: coinMPbm?.quoteAsset,

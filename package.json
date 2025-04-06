@@ -34,7 +34,7 @@
     "@nestjs/terminus": "^11.0.0",
     "@types/promise-deferred": "^2.0.5",
     "big.js": "^6.2.2",
-    "binance": "2.15.14",
+    "binance": "2.15.16",
     "bottleneck": "^2.19.5",
     "dayjs": "^1.11.13",
     "dotenv": "^16.4.7",
