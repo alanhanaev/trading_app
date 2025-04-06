@@ -16,25 +16,25 @@ export class StrategiesTasks {
   ) {}
 
   // -------------- Spot -------------
-  // Every 15 minutes, starting from 5th minute
-  @Cron('0 5-59/15 * * * *', {
-    waitForCompletion: true,
-  })
-  async spotPbmTasksPhase1() {
-    if (config.env !== 'production') return;
-    this.logger.log('Spot - Checking Tasks For Phase 1');
-    await this.spotPbmStrategy.checkTasksForPhase1();
-  }
-
-  // Every 2 minutes
-  @Cron('0 */2 * * * *', {
-    waitForCompletion: true,
-  })
-  async spotPbmTasksPhase2() {
-    if (config.env !== 'production') return;
-    this.logger.log('Spot - Checking Tasks For Phase 2');
-    await this.spotPbmStrategy.checkTasksForPhase2();
-  }
+  // // Every 15 minutes, starting from 5th minute
+  // @Cron('0 5-59/15 * * * *', {
+  //   waitForCompletion: true,
+  // })
+  // async spotPbmTasksPhase1() {
+  //   if (config.env !== 'production') return;
+  //   this.logger.log('Spot - Checking Tasks For Phase 1');
+  //   await this.spotPbmStrategy.checkTasksForPhase1();
+  // }
+  //
+  // // Every 2 minutes
+  // @Cron('0 */2 * * * *', {
+  //   waitForCompletion: true,
+  // })
+  // async spotPbmTasksPhase2() {
+  //   if (config.env !== 'production') return;
+  //   this.logger.log('Spot - Checking Tasks For Phase 2');
+  //   await this.spotPbmStrategy.checkTasksForPhase2();
+  // }
 
   // -------------- UsdM Futures -------------
   // Every 4 hours, starting from 10th minute
@@ -58,8 +58,8 @@ export class StrategiesTasks {
     await this.coinMPbmStrategy.checkTasksForPhase1();
   }
 
-  // Every 15 minutes, starting from 10th minute
-  @Cron('0 10-59/15 * * * *', {
+  // Every 2 minutes
+  @Cron('0 */2 * * * *', {
     waitForCompletion: true,
   })
   async coinMPbmTasksPhase2() {

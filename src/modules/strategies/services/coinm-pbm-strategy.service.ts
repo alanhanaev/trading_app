@@ -30,6 +30,7 @@ export class CoinMPbmStrategyService {
   paramPMARP = config.strategies.coinMPbm.paramPMARP;
   paramSMA = config.strategies.coinMPbm.paramSMA;
   paramBWWP = config.strategies.coinMPbm.paramBWWP;
+  exitDurationMinutes = config.strategies.coinMPbm.exitDurationMinutes;
   symbol = config.strategies.coinMPbm.symbol;
   baseAsset = config.strategies.coinMPbm.baseAsset;
   leverage = config.strategies.coinMPbm.leverage;
@@ -49,6 +50,8 @@ export class CoinMPbmStrategyService {
   // @EnabledOnly()
   // async testRun() {
   //   await this.checkTasksForPhase1();
+  //   await new Promise((resolve) => setTimeout(resolve, 5000));
+  //   await this.checkTasksForPhase2();
   // }
 
   @EnabledOnly()
@@ -65,8 +68,12 @@ export class CoinMPbmStrategyService {
         interval: '15m',
       });
 
-      const { closePrices } = this.calc.volumesAndClosesFromKlines(klines);
-      const doWeNeedToTradePhase1 = this.doWeNeedToTradePhase1(closePrices);
+      const { closePrices, volumes } =
+        this.calc.volumesAndClosesFromKlines(klines);
+      const doWeNeedToTradePhase1 = this.doWeNeedToTradePhase1(
+        volumes,
+        closePrices,
+      );
 
       if (doWeNeedToTradePhase1) {
         await this.executeTradePhase1();
@@ -80,12 +87,14 @@ export class CoinMPbmStrategyService {
       status: 'HOLDING',
     });
 
-    if (!areActiveTradingDeals) {
-      return;
+    if (areActiveTradingDeals) {
+      await this.binanceService.testConnectivity();
+
+      await this.handleActiveTradingDeals();
     }
+  }
 
-    await this.binanceService.testConnectivity();
-
+  async handleActiveTradingDeals() {
     const activeTradingDeals: CoinMPbmStrategy[] =
       await this.coinMPbmDbService.findAll({
         status: 'HOLDING',
@@ -98,19 +107,13 @@ export class CoinMPbmStrategyService {
       return null;
     }
 
-    const klines: Kline[] = await this.binanceService.getKlines({
-      symbol: this.symbol,
-      interval: '15m',
-    });
-    const { volumes, closePrices } =
-      this.calc.volumesAndClosesFromKlines(klines);
-    const doWeNeedToTradePhase2 = this.doWeNeedToTradePhase2(
-      volumes,
-      closePrices,
-    );
+    const deal = activeTradingDeals[0];
 
-    if (doWeNeedToTradePhase2) {
-      const deal: CoinMPbmStrategy = activeTradingDeals[0];
+    const isExitTime = dayjs(deal.phase1Timestamp)
+      .add(this.exitDurationMinutes, 'minute')
+      .isBefore(dayjs());
+
+    if (isExitTime) {
       const positions: PositionRisk[] =
         await this.binanceService.getPositions();
 
@@ -212,6 +215,9 @@ export class CoinMPbmStrategyService {
 
     const filledOrder: OrderResult = await this.awaitFilledOrder(order.orderId);
 
+    // @ts-ignore
+    const cumBase = filledOrder?.cumBase?.toString() as string; // eslint-disable-line
+
     const doc = await this.coinMPbmDbService.create({
       symbol: this.symbol,
       baseAsset: this.baseAsset,
@@ -222,6 +228,7 @@ export class CoinMPbmStrategyService {
       phase1Side: filledOrder.side,
       phase1Timestamp: filledOrder.updateTime,
       phase1OrigQty: filledOrder.origQty.toString(),
+      phase1CumBase: cumBase,
     });
     this.logger.log('COIN-M Futures - doc', doc);
     this.sendTgMsgSuccessPhase1({
@@ -230,6 +237,7 @@ export class CoinMPbmStrategyService {
       orderId: filledOrder.orderId,
       timestamp: filledOrder.updateTime,
       origQty: filledOrder.origQty.toString(),
+      cumBase: cumBase,
     });
     return doc;
   }
@@ -267,6 +275,9 @@ export class CoinMPbmStrategyService {
         closePositionOrder.orderId,
       );
 
+      // @ts-ignore
+      const cumBase = filledOrder?.cumBase?.toString() as string; // eslint-disable-line
+
       const doc = await this.coinMPbmDbService.update(deal._id as string, {
         status: PbmStatus.Finished,
         phase2Type: filledOrder.type,
@@ -274,6 +285,7 @@ export class CoinMPbmStrategyService {
         phase2Side: filledOrder.side,
         phase2Timestamp: filledOrder.updateTime,
         phase2OrigQty: filledOrder.origQty.toString(),
+        phase2CumBase: cumBase,
       });
       this.logger.log('COIN-M Futures - doc', doc);
       this.sendTgMsgSuccessPhase2({
@@ -282,6 +294,7 @@ export class CoinMPbmStrategyService {
         orderId: filledOrder.orderId,
         timestamp: filledOrder.updateTime,
         origQty: filledOrder.origQty.toString(),
+        cumBase: cumBase,
       });
       return true;
     }
@@ -325,7 +338,14 @@ export class CoinMPbmStrategyService {
     }
   }
 
-  doWeNeedToTradePhase1(closePrices: number[]): boolean {
+  doWeNeedToTradePhase1(volumes: number[], closePrices: number[]): boolean {
+    const pmarp: number = this.calc.calculate_PMARP(
+      closePrices,
+      volumes,
+      this.paramVWMA,
+      this.paramPMARP,
+    );
+
     const bbwp: number = this.calc.calculate_BBWP(
       closePrices,
       this.paramSMA,
@@ -342,12 +362,11 @@ export class CoinMPbmStrategyService {
 
     this.logger.log('COIN-M Futures - Calculated items phase 1', {
       bbwp,
+      pmarp,
       latestMACD,
     });
 
-    const doWeeNeed = bbwp < 35 && latestMACD < 0; // Идем в шорт
-
-    return doWeeNeed;
+    return bbwp < 35 && pmarp < 15 && latestMACD > 0;
   }
 
   doWeNeedToTradePhase2(volumes: number[], closePrices: number[]): boolean {
@@ -411,12 +430,14 @@ export class CoinMPbmStrategyService {
     orderId,
     timestamp,
     origQty,
+    cumBase,
   }: {
     side: 'SELL' | 'BUY';
     symbol: string;
     orderId: number;
     timestamp: number;
     origQty: string;
+    cumBase: string;
   }) {
     const positionSide: 'LONG' | 'SHORT' = side === 'SELL' ? 'SHORT' : 'LONG';
 
@@ -429,6 +450,7 @@ export class CoinMPbmStrategyService {
     const text =
       `<b>${sideEmoji} COIN-M Futures strategy "BBWP+PMARP+MACD" for ${symbol}</b>\n\n` +
       `Phase 1 - ${sideFormatted} and holding\n` +
+      `Total with fee: ${cumBase} ${this.baseAsset}\n` +
       `Contracts quantity: ${origQty}\n` +
       `Contract price: ${this.contractSize} ${this.quoteAsset}\n` +
       `Order id: ${orderId} \n` +
@@ -442,19 +464,22 @@ export class CoinMPbmStrategyService {
     orderId,
     timestamp,
     origQty,
+    cumBase,
   }: {
     side: 'SELL' | 'BUY';
     symbol: string;
     orderId: number;
     timestamp: number;
     origQty: string;
+    cumBase: string;
   }) {
-    const sideEmoji = side === 'BUY' ? '\u{1F4C8}' : '\u{1F4C9}';
+    const sideEmoji = side === 'BUY' ? '\u{1F4C9}' : '\u{1F4C8}';
     const timeFormatted = dayjs(timestamp).format('MMMM D, YYYY h:mm A');
 
     const text =
       `<b>${sideEmoji} COIN-M Futures strategy "BBWP+PMARP+MACD" for ${symbol}</b>\n\n` +
       `Phase 2 - Close position \n` +
+      `Total with fee: ${cumBase} ${this.baseAsset}\n` +
       `Contracts quantity: ${origQty}\n` +
       `Contract price: ${this.contractSize} ${this.quoteAsset}\n` +
       `Order id: ${orderId} \n` +

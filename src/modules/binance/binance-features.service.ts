@@ -33,9 +33,9 @@ export class BinanceFeaturesService {
     this.binanceClient = this.binanceApiService.getUSDMClient();
   }
 
-  async getSymbolPriceTicker(
-    params: Partial<BasicSymbolParam>,
-  ): Promise<SymbolPrice | SymbolPrice[]> {
+  async getSymbolPriceTicker(params: {
+    symbol: string;
+  }): Promise<SymbolPrice | SymbolPrice[]> {
     return await this.binanceClient.getSymbolPriceTicker(params);
   }
 
