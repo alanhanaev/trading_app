@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Deferred } from 'ts-deferred';
-import { BinanceFeaturesService } from 'src/modules/binance/binance-features.service';
+import { BinanceUsdmService } from 'src/modules/binance/binance-usdm.service';
 import config from 'src/config';
 import {
   FuturesAccountBalance,
@@ -15,7 +15,7 @@ import { Kline, SymbolLotSizeFilter } from 'binance/lib/types/shared';
 import { CommonCalcService } from './common-calc.service';
 import { SymbolPrice } from 'binance';
 import Big from 'big.js';
-import { MacdStrategyDbService } from '../../db/macd-strategy-db.service';
+import { MacdStrategyDbService } from '../../db/services/macd-strategy-db.service';
 import { TelegramService } from '../../telegram/telegram.service';
 import { MacdStatus, OrderType } from '../../db/schemas/macd-strategy.schema';
 import * as dayjs from 'dayjs';
@@ -37,7 +37,7 @@ export class UsdmMacdStrategyService {
     config.strategies.macdFeatures.timeoutBetweenTradingMin;
 
   constructor(
-    private binanceService: BinanceFeaturesService,
+    private binanceService: BinanceUsdmService,
     private calc: CommonCalcService,
     private macdDbService: MacdStrategyDbService,
     private tgService: TelegramService,
@@ -210,7 +210,7 @@ export class UsdmMacdStrategyService {
         side: sideReverse,
         positionSide: positionSide,
         type: 'MARKET',
-        quantity: amount,
+        quantity: amount
       });
 
       const filledOrder = await this.awaitFilledOrder(

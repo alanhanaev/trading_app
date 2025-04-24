@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { BinanceSpotService } from 'src/modules/binance/binance-spot.service';
-import { PbmStrategyDbService } from 'src/modules/db/pmb-strategy-db.service';
+import { PbmStrategyDbService } from 'src/modules/db/services/pmb-strategy-db.service';
 import { CommonCalcService } from 'src/modules/strategies/services/common-calc.service';
 import { TelegramService } from 'src/modules/telegram/telegram.service';
 import config from 'src/config';

@@ -3,8 +3,11 @@ import { MultiAssetModeResponse, SymbolPrice, USDMClient } from 'binance';
 import Big from 'big.js';
 import { BinanceApiService } from 'src/modules/binance/binance-api.service';
 import {
+  CancelAllOpenOrdersResult,
+  FundingRateHistory,
   FuturesAccountBalance,
   FuturesExchangeInfo,
+  FuturesPositionTrade,
   FuturesPositionV3,
   ModeChangeResult,
   NewFuturesOrderParams,
@@ -17,15 +20,17 @@ import {
   UserForceOrder,
 } from 'binance/lib/types/futures';
 import {
+  BasicSymbolPaginatedParams,
   BasicSymbolParam,
   GetOrderParams,
   Kline,
   KlinesParams,
+  SymbolFromPaginatedRequestFromId,
 } from 'binance/lib/types/shared';
 
 @Injectable()
-export class BinanceFeaturesService {
-  private readonly logger = new Logger(BinanceFeaturesService.name);
+export class BinanceUsdmService {
+  private readonly logger = new Logger(BinanceUsdmService.name);
   readonly binanceClient: USDMClient;
   private readonly symbol: string = 'ETHUSDT';
 
@@ -63,6 +68,12 @@ export class BinanceFeaturesService {
     return await this.binanceClient.setPositionMode({
       dualSidePosition,
     });
+  }
+
+  async cancelAllOpenOrders(params: {
+    symbol: string;
+  }): Promise<CancelAllOpenOrdersResult> {
+    return await this.binanceClient.cancelAllOpenOrders(params);
   }
 
   async getCurrentPositionMode(): Promise<PositionModeResponse> {
@@ -113,5 +124,19 @@ export class BinanceFeaturesService {
 
   async getOrder(params: GetOrderParams): Promise<OrderResult> {
     return await this.binanceClient.getOrder(params);
+  }
+
+  async getAccountTrades(
+    params: SymbolFromPaginatedRequestFromId & {
+      orderId?: number;
+    },
+  ): Promise<FuturesPositionTrade[]> {
+    return await this.binanceClient.getAccountTrades(params);
+  }
+
+  async getFundingRateHistory(
+    params?: Partial<BasicSymbolPaginatedParams>,
+  ): Promise<FundingRateHistory[]> {
+    return await this.binanceClient.getFundingRateHistory(params);
   }
 }

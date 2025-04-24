@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import Bottleneck from 'bottleneck';
-import { MainClient, USDMClient, CoinMClient } from 'binance';
+import { MainClient, USDMClient, CoinMClient, WebsocketClient } from 'binance';
 import config from 'src/config';
 
 @Injectable()
@@ -8,6 +8,7 @@ export class BinanceApiService {
   private binanceClient: MainClient;
   private binanceUSDMClient: USDMClient;
   private binanceCoinMClient: CoinMClient;
+  private binanceWsClient: WebsocketClient;
   public limiter: Bottleneck;
 
   constructor() {
@@ -30,6 +31,12 @@ export class BinanceApiService {
       api_key: config.binance.apiKey2,
       api_secret: config.binance.apiSecret2,
     });
+
+    this.binanceWsClient = new WebsocketClient({
+      api_key: config.binance.apiKey2,
+      api_secret: config.binance.apiSecret2,
+      beautify: true,
+    });
   }
 
   getClient(): MainClient {
@@ -42,5 +49,9 @@ export class BinanceApiService {
 
   getCoinMClient(): CoinMClient {
     return this.binanceCoinMClient;
+  }
+
+  getWsClient(): WebsocketClient {
+    return this.binanceWsClient;
   }
 }

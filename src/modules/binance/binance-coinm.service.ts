@@ -3,7 +3,9 @@ import { MultiAssetModeResponse, SymbolPrice, CoinMClient } from 'binance';
 import Big from 'big.js';
 import { BinanceApiService } from 'src/modules/binance/binance-api.service';
 import {
-  FuturesAccountBalance, FuturesCoinMAccountBalance,
+  CancelAllOpenOrdersResult,
+  FuturesAccountBalance,
+  FuturesCoinMAccountBalance,
   FuturesExchangeInfo,
   FuturesPositionV3,
   ModeChangeResult,
@@ -25,8 +27,8 @@ import {
 import { PositionRisk } from 'binance/lib/types/coin';
 
 @Injectable()
-export class BinanceFeaturesCoinMService {
-  private readonly logger = new Logger(BinanceFeaturesCoinMService.name);
+export class BinanceCoinmService {
+  private readonly logger = new Logger(BinanceCoinmService.name);
   readonly binanceClient: CoinMClient;
   private readonly symbol: string = 'ETHUSDT';
 
@@ -80,6 +82,12 @@ export class BinanceFeaturesCoinMService {
     });
   }
 
+  async cancelAllOpenOrders(params: {
+    symbol: string;
+  }): Promise<CancelAllOpenOrdersResult> {
+    return await this.binanceClient.cancelAllOpenOrders(params);
+  }
+
   // async setMultiAssetsMode(
   //   multiAssetsMargin: 'false' | 'true',
   // ): Promise<ModeChangeResult> {
@@ -95,6 +103,7 @@ export class BinanceFeaturesCoinMService {
   async getBalance(): Promise<FuturesCoinMAccountBalance[]> {
     return await this.binanceClient.getBalance();
   }
+
   //
   // async getFuturesSymbolConfig(symbol: string): Promise<SymbolConfig[]> {
   //   return await this.binanceClient.getFuturesSymbolConfig({ symbol });

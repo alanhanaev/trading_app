@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { MacdStrategy } from './schemas/macd-strategy.schema';
+import { MacdStrategy } from '../schemas/macd-strategy.schema';
 import { Model, FilterQuery } from 'mongoose';
 
 @Injectable()

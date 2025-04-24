@@ -12,9 +12,14 @@ import {
   CoinMPbmStrategy,
   CoinMPbmStrategySchema,
 } from 'src/modules/db/schemas/coinm-pbm-strategy.schema';
-import { PbmStrategyDbService } from 'src/modules/db/pmb-strategy-db.service';
-import { MacdStrategyDbService } from 'src/modules/db/macd-strategy-db.service';
-import { CoinMPbmStrategyDbService } from 'src/modules/db/coinm-pbm-strategy-db.service';
+import {
+  UsdMCrossBBStrategy,
+  UsdMCrossBBStrategySchema,
+} from 'src/modules/db/schemas/usdm-cross-bb-strategy.schema';
+import { PbmStrategyDbService } from 'src/modules/db/services/pmb-strategy-db.service';
+import { MacdStrategyDbService } from 'src/modules/db/services/macd-strategy-db.service';
+import { CoinMPbmStrategyDbService } from 'src/modules/db/services/coinm-pbm-strategy-db.service';
+import { UsdmCrossBbStrategyDbService } from 'src/modules/db/services/usdm-cross-bb-strategy-db.service';
 
 @Global()
 @Module({
@@ -23,6 +28,7 @@ import { CoinMPbmStrategyDbService } from 'src/modules/db/coinm-pbm-strategy-db.
       { name: PbmStrategy.name, schema: PbmStrategySchema },
       { name: MacdStrategy.name, schema: MacdStrategySchema },
       { name: CoinMPbmStrategy.name, schema: CoinMPbmStrategySchema },
+      { name: UsdMCrossBBStrategy.name, schema: UsdMCrossBBStrategySchema },
     ]),
   ],
   controllers: [],
@@ -30,11 +36,13 @@ import { CoinMPbmStrategyDbService } from 'src/modules/db/coinm-pbm-strategy-db.
     PbmStrategyDbService,
     MacdStrategyDbService,
     CoinMPbmStrategyDbService,
+    UsdmCrossBbStrategyDbService,
   ],
   exports: [
     PbmStrategyDbService,
     MacdStrategyDbService,
     CoinMPbmStrategyDbService,
+    UsdmCrossBbStrategyDbService,
   ],
 })
 export class DbModule {}

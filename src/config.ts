@@ -1,5 +1,6 @@
 import { config } from 'dotenv';
 import * as process from 'process';
+import { KlineInterval } from 'binance/lib/types/shared';
 
 config({ path: process.env.DOTENV_CONFIG_PATH || '.env' });
 
@@ -21,6 +22,18 @@ interface PbmSpot {
   baseAssetMinValue?: string;
 }
 
+interface MacdFeatures {
+  isEnabled: boolean;
+  symbol: string;
+  baseAsset: string;
+  quoteAsset: string;
+  marginAsset: string;
+  assetValueType: 'fixed' | 'percent';
+  marginAssetValue: string; // Just string, if assetValueType='percent', value will be from '0' to '100'
+  leverage: number;
+  timeoutBetweenTradingMin: number;
+}
+
 interface CoinMPbm {
   isEnabled: boolean;
   paramVWMA: number;
@@ -38,16 +51,24 @@ interface CoinMPbm {
   marginAssetValue: string;
 }
 
-interface MacdFeatures {
+interface UsdMCrossBB {
   isEnabled: boolean;
   symbol: string;
   baseAsset: string;
   quoteAsset: string;
-  marginAsset: string;
-  assetValueType: 'fixed' | 'percent';
-  marginAssetValue: string; // Just string, if assetValueType='percent', value will be from '0' to '100'
+  assetValueType: 'percent'; // only percent supported
+  marginAssetValue: string;
+  
+  klinesInterval: KlineInterval;
+  klinesLimit: number;
+  maxPrecision: number;
   leverage: number;
-  timeoutBetweenTradingMin: number;
+  contractSize: number;
+  takeProfit: number;
+  stopLoss: number;
+  maxDelayForNewKlineSec: number;
+  orderExpirationSec: number;
+  minNotional: number;
 }
 
 const pbmSpot: PbmSpot | null =
@@ -64,6 +85,11 @@ const macdFeatures: MacdFeatures | null =
 const coinMPbm: CoinMPbm | null =
   process.env.STRATEGY_COINM_PBM && process.env.STRATEGY_COINM_PBM !== ''
     ? (JSON.parse(process.env.STRATEGY_COINM_PBM) as CoinMPbm)
+    : null;
+
+const usdMCrossBB: UsdMCrossBB | null =
+  process.env.STRATEGY_USDM_CROSSBB && process.env.STRATEGY_USDM_CROSSBB !== ''
+    ? (JSON.parse(process.env.STRATEGY_USDM_CROSSBB) as UsdMCrossBB)
     : null;
 
 interface Config {
@@ -90,6 +116,7 @@ interface Config {
     pbmSpot: PbmSpot;
     macdFeatures: MacdFeatures;
     coinMPbm: CoinMPbm;
+    usdMCrossBB: UsdMCrossBB;
   };
 }
 
@@ -165,6 +192,24 @@ export default {
       positionSide: coinMPbm?.positionSide,
       assetValueType: coinMPbm?.assetValueType,
       marginAssetValue: coinMPbm?.marginAssetValue,
+    },
+    usdMCrossBB: {
+      isEnabled: usdMCrossBB !== null,
+      symbol: usdMCrossBB?.symbol,
+      baseAsset: usdMCrossBB?.baseAsset,
+      quoteAsset: usdMCrossBB?.quoteAsset,
+      assetValueType: usdMCrossBB?.assetValueType,
+      marginAssetValue: usdMCrossBB?.marginAssetValue,
+      klinesInterval: usdMCrossBB?.klinesInterval,
+      klinesLimit: usdMCrossBB?.klinesLimit,
+      maxPrecision: usdMCrossBB?.maxPrecision,
+      leverage: usdMCrossBB?.leverage,
+      contractSize: usdMCrossBB?.contractSize,
+      takeProfit: usdMCrossBB?.takeProfit,
+      stopLoss: usdMCrossBB?.stopLoss,
+      maxDelayForNewKlineSec: usdMCrossBB?.maxDelayForNewKlineSec,
+      orderExpirationSec: usdMCrossBB?.orderExpirationSec,
+      minNotional: usdMCrossBB?.minNotional,
     },
   },
 } as Config;

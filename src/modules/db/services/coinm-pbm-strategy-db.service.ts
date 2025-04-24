@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { CoinMPbmStrategy } from './schemas/coinm-pbm-strategy.schema';
+import { CoinMPbmStrategy } from '../schemas/coinm-pbm-strategy.schema';
 import { Model, FilterQuery } from 'mongoose';
 
 @Injectable()
