@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, HydratedDocument } from 'mongoose';
+import { enumCoinMOrderType, coinMOrderType } from 'src/types/order-types';
 
 export type CoinMPbmStrategyDocument = HydratedDocument<CoinMPbmStrategy>;
 
@@ -9,25 +10,6 @@ export enum PbmStatus {
   Finished = 'FINISHED',
   Error = 'ERROR',
 }
-
-const enumPhaseType = [
-  'LIMIT',
-  'MARKET',
-  'STOP',
-  'STOP_MARKET',
-  'TAKE_PROFIT',
-  'TAKE_PROFIT_MARKET',
-  'TRAILING_STOP_MARKET',
-];
-
-type phaseType =
-  | 'LIMIT'
-  | 'MARKET'
-  | 'STOP'
-  | 'STOP_MARKET'
-  | 'TAKE_PROFIT'
-  | 'TAKE_PROFIT_MARKET'
-  | 'TRAILING_STOP_MARKET';
 
 @Schema({ timestamps: true, versionKey: false })
 export class CoinMPbmStrategy extends Document {
@@ -55,9 +37,9 @@ export class CoinMPbmStrategy extends Document {
 
   @Prop({
     type: String,
-    enum: enumPhaseType,
+    enum: enumCoinMOrderType,
   })
-  phase1Type: phaseType;
+  phase1Type: coinMOrderType;
 
   @Prop({ type: String, enum: ['BUY', 'SELL'] })
   phase1Side: 'BUY' | 'SELL';
@@ -80,9 +62,9 @@ export class CoinMPbmStrategy extends Document {
 
   @Prop({
     type: String,
-    enum: enumPhaseType,
+    enum: enumCoinMOrderType,
   })
-  phase2Type: phaseType;
+  phase2Type: coinMOrderType;
 
   @Prop({ type: String, enum: ['BUY', 'SELL'] })
   phase2Side: 'BUY' | 'SELL';

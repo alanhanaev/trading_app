@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { BinanceFeaturesCoinMService } from 'src/modules/binance/binance-features-coinm.service';
-import { CoinMPbmStrategyDbService } from 'src/modules/db/coinm-pbm-strategy-db.service';
+import { BinanceCoinmService } from 'src/modules/binance/binance-coinm.service';
+import { CoinMPbmStrategyDbService } from 'src/modules/db/services/coinm-pbm-strategy-db.service';
 import { CommonCalcService } from 'src/modules/strategies/services/common-calc.service';
 import { TelegramService } from 'src/modules/telegram/telegram.service';
 import config from 'src/config';
@@ -41,7 +41,7 @@ export class CoinMPbmStrategyService {
   marginAssetValue = config.strategies.coinMPbm.marginAssetValue;
 
   constructor(
-    private binanceService: BinanceFeaturesCoinMService,
+    private binanceService: BinanceCoinmService,
     private coinMPbmDbService: CoinMPbmStrategyDbService,
     private calc: CommonCalcService,
     private tgService: TelegramService,

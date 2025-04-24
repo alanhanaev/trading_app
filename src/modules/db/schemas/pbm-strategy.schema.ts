@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document, HydratedDocument } from 'mongoose';
+import { enumSpotOrderType, orderTypes } from 'src/types/order-types';
 
 export type PbmStrategyDocument = HydratedDocument<PbmStrategy>;
 
@@ -9,25 +10,6 @@ export enum PbmStatus {
   Finished = 'FINISHED',
   Error = 'ERROR',
 }
-
-const enumPhaseType = [
-  'LIMIT',
-  'MARKET',
-  'STOP_LOSS',
-  'STOP_LOSS_LIMIT',
-  'TAKE_PROFIT',
-  'TAKE_PROFIT_LIMIT',
-  'LIMIT_MAKER',
-];
-
-type phaseType =
-  | 'LIMIT'
-  | 'MARKET'
-  | 'STOP_LOSS'
-  | 'STOP_LOSS_LIMIT'
-  | 'TAKE_PROFIT'
-  | 'TAKE_PROFIT_LIMIT'
-  | 'LIMIT_MAKER';
 
 @Schema({ timestamps: true, versionKey: false })
 export class PbmStrategy extends Document {
@@ -52,9 +34,9 @@ export class PbmStrategy extends Document {
 
   @Prop({
     type: String,
-    enum: enumPhaseType,
+    enum: enumSpotOrderType,
   })
-  phase1Type: phaseType;
+  phase1Type: orderTypes;
 
   // When order was executed on the exchange
   @Prop({ type: Number })
@@ -82,9 +64,9 @@ export class PbmStrategy extends Document {
 
   @Prop({
     type: String,
-    enum: enumPhaseType,
+    enum: enumSpotOrderType,
   })
-  phase2Type: phaseType;
+  phase2Type: orderTypes;
 
   @Prop({ type: Number })
   phase2WorkingTime: number;

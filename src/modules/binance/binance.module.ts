@@ -1,8 +1,8 @@
 import { Global, Module } from '@nestjs/common';
 import { BinanceApiService } from 'src/modules/binance/binance-api.service';
 import { BinanceSpotService } from 'src/modules/binance/binance-spot.service';
-import { BinanceFeaturesService } from 'src/modules/binance/binance-features.service';
-import { BinanceFeaturesCoinMService } from 'src/modules/binance/binance-features-coinm.service';
+import { BinanceUsdmService } from 'src/modules/binance/binance-usdm.service';
+import { BinanceCoinmService } from 'src/modules/binance/binance-coinm.service';
 
 @Global()
 @Module({
@@ -11,13 +11,14 @@ import { BinanceFeaturesCoinMService } from 'src/modules/binance/binance-feature
   providers: [
     BinanceApiService,
     BinanceSpotService,
-    BinanceFeaturesService,
-    BinanceFeaturesCoinMService,
+    BinanceUsdmService,
+    BinanceCoinmService,
   ],
   exports: [
+    BinanceApiService,
     BinanceSpotService,
-    BinanceFeaturesService,
-    BinanceFeaturesCoinMService,
+    BinanceUsdmService,
+    BinanceCoinmService,
   ],
 })
 export class BinanceModule {}

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { SpotPbmStrategyService } from 'src/modules/strategies/services/spot-pbm-strategy.service';
 import { UsdmMacdStrategyService } from 'src/modules/strategies/services/usdm-macd-strategy.service';
 import { CoinMPbmStrategyService } from 'src/modules/strategies/services/coinm-pbm-strategy.service';
+import { UsdmCrossBbStrategyService } from 'src/modules/strategies/services/usdm-cross-bb-strategy.service';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import config from 'src/config';
 
@@ -13,6 +14,7 @@ export class StrategiesTasks {
     private readonly spotPbmStrategy: SpotPbmStrategyService,
     private readonly usdmMacdStrategy: UsdmMacdStrategyService,
     private readonly coinMPbmStrategy: CoinMPbmStrategyService,
+    private readonly usdmCrossBbStrategyService: UsdmCrossBbStrategyService,
   ) {}
 
   // -------------- Spot -------------
@@ -43,8 +45,37 @@ export class StrategiesTasks {
   })
   async usdMMacdTasks() {
     if (config.env !== 'production') return;
-    this.logger.log('UsdM Futures - Checking Tasks');
+    this.logger.log('UsdM Futures - Macd Checking Tasks');
     await this.usdmMacdStrategy.checkTasks();
+  }
+
+  @Cron(CronExpression.EVERY_MINUTE, {
+    waitForCompletion: true,
+  })
+  usdMCrossBbTasks1() {
+    if (config.env !== 'production') return;
+    this.logger.log('UsdM Futures - Cross BB Check Websocket Data Streaming');
+    this.usdmCrossBbStrategyService.cronCheckWsDataStreaming();
+  }
+
+  // Every minute on 30-rd second
+  @Cron('30 * * * * *', {
+    waitForCompletion: true,
+  })
+  usdMCrossBbTasks2() {
+    if (config.env !== 'production') return;
+    this.logger.log('UsdM Futures - Cross BB Phase 1 Check Opening Position');
+    this.usdmCrossBbStrategyService.phase1CronCheckOpeningPosition();
+  }
+
+  // Every 2 minutes, on 15-th second
+  @Cron('15 */2 * * * *', {
+    waitForCompletion: true,
+  })
+  usdMCrossBbTasks3() {
+    if (config.env !== 'production') return;
+    this.logger.log('UsdM Futures - Cross BB Phase 2 Check Tp/Sl orders');
+    this.usdmCrossBbStrategyService.phase2CronCheckTpSlOrders();
   }
 
   // -------------- CoinM Futures -------------
@@ -68,11 +99,7 @@ export class StrategiesTasks {
     await this.coinMPbmStrategy.checkTasksForPhase2();
   }
 
-  // @Cron('*/15 * * * * *', {
-  //   waitForCompletion: true,
-  // })
-  // async coinMTestTasks() {
-  //   this.logger.log('Futures CoinM - Checking Tasks');
-  //   await this.coinMPbmStrategy.testRun();
+  // async onApplicationBootstrap() {
+  //   this.logger.log('Starting tasks after full modules loading');
   // }
 }
