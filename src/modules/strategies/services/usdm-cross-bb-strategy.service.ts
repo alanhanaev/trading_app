@@ -21,10 +21,7 @@ import {
   WsMessageFuturesUserDataTradeUpdateEventFormatted,
   WsMessageKlineFormatted,
 } from 'binance/lib/types/websockets';
-import {
-  KlineInterval,
-  SymbolLotSizeFilter,
-} from 'binance/lib/types/shared';
+import { KlineInterval, SymbolLotSizeFilter } from 'binance/lib/types/shared';
 import {
   UsdMCrossBBStrategy,
   CrossBBStatus,
@@ -50,6 +47,7 @@ export class UsdmCrossBbStrategyService {
   lastWsDelayErrorMsg = null;
   lastHandledKlineEndTime = 0;
   market: 'usdm' | 'spot' | 'coinm' = 'usdm';
+  handlingCanceledLimitOrder = false;
 
   // Config from env
   isEnabled = config.strategies.usdMCrossBB.isEnabled;
@@ -62,7 +60,6 @@ export class UsdmCrossBbStrategyService {
   klinesLimit = config.strategies.usdMCrossBB.klinesLimit;
   maxPrecision = config.strategies.usdMCrossBB.maxPrecision;
   leverage = config.strategies.usdMCrossBB.leverage;
-  contractSize = config.strategies.usdMCrossBB.contractSize;
   takeProfit = config.strategies.usdMCrossBB.takeProfit;
   stopLoss = config.strategies.usdMCrossBB.stopLoss;
   maxDelayForNewKlineSec = config.strategies.usdMCrossBB.maxDelayForNewKlineSec;
@@ -257,7 +254,7 @@ export class UsdmCrossBbStrategyService {
       }
 
       const positionSide = side === 'SELL' ? 'SHORT' : 'LONG';
-      const clientOrderId = randomString(10);
+      const clientOrderId = randomString(20);
       const type = 'LIMIT';
 
       const doc = await this.usdMCrossBBDbService.create({
@@ -311,10 +308,16 @@ export class UsdmCrossBbStrategyService {
           status: CrossBBStatus.Phase1LimitOrderFullFilled,
           phase1OrderId: order.order?.orderId,
           phase1AvgPrice: order.order.averagePrice,
+          phase1ExecutedQty:
+            order.order?.orderFilledAccumulatedQuantity?.toString(),
           phase1SourceOfOrderConfirm: 'ws',
         },
       );
       this.phase2OpeningTpSlOrders();
+    }
+
+    if (dbModel && order.order.orderStatus === 'CANCELED') {
+      this.phase1WsHandleCanceledLimitOrder(order);
     }
   }
 
@@ -353,6 +356,7 @@ export class UsdmCrossBbStrategyService {
               status: CrossBBStatus.Phase1LimitOrderFullFilled,
               phase1AvgPrice: order.avgPrice,
               phase1SourceOfOrderConfirm: 'fn',
+              phase1ExecutedQty: order.executedQty.toString(),
             },
           );
           this.phase2OpeningTpSlOrders();
@@ -365,7 +369,7 @@ export class UsdmCrossBbStrategyService {
           // @ts-ignore
           model._id,
           {
-            status: CrossBBStatus.Phase1ErrorLimitOrderWasNotFilled,
+            status: CrossBBStatus.Phase1LimitOrderCancelled,
           },
         );
         await this.cancelAllOrdersAndOpenedPositions();
@@ -383,6 +387,100 @@ export class UsdmCrossBbStrategyService {
           model._id,
           { status: CrossBBStatus.Error },
           { errorMessages: errMsg },
+        );
+      }
+    }
+  }
+
+  async phase1CronHandleCanceledLimitOrder() {
+    try {
+      const models = await this.usdMCrossBBDbService.findAll({
+        status: CrossBBStatus.Phase1LimitOrderCancelled,
+        symbol: this.symbol,
+      });
+      if (models.length === 0) return;
+      if (models.length > 1) {
+        this.errorMsg(
+          `USDⓈ-M Futures - Phase 1, more than 1 cancelled limit orders placed in database`,
+        );
+        return;
+      }
+      const model = models[0];
+
+      const order = await this.binanceService.getOrder({
+        symbol: this.symbol,
+        origClientOrderId: model.phase1ClientOrderId,
+      });
+
+      const orderStatus = order.status;
+      const executedQty = order.executedQty.toString();
+
+      await this.handleCancelledLimitOrder({
+        model,
+        orderStatus,
+        executedQty,
+      });
+    } catch (e) {
+      this.logger.error(e);
+    }
+  }
+
+  async phase1WsHandleCanceledLimitOrder(order: WsTradeUpdateEvent) {
+    try {
+      const models = await this.usdMCrossBBDbService.findAll({
+        status: CrossBBStatus.Phase1LimitOrderCancelled,
+        phase1OrderId: order.order.orderId,
+        symbol: this.symbol,
+      });
+      if (models.length === 0) return;
+      if (models.length > 1) {
+        this.errorMsg(
+          `USDⓈ-M Futures - Phase 1, more than 1 cancelled limit orders placed in database`,
+        );
+        return;
+      }
+      const model = models[0];
+
+      const orderStatus = order.order.orderStatus;
+      const executedQty = order.order.orderFilledAccumulatedQuantity.toString();
+
+      await this.handleCancelledLimitOrder({
+        model,
+        orderStatus,
+        executedQty,
+      });
+    } catch (e) {
+      this.logger.error(e);
+    }
+  }
+
+  async handleCancelledLimitOrder({
+    model,
+    orderStatus,
+    executedQty,
+  }: {
+    model: UsdMCrossBBStrategy;
+    orderStatus: string;
+    executedQty: string;
+  }) {
+    if (orderStatus === 'CANCELED') {
+      if (new Big(executedQty).gt(0)) {
+        await this.usdMCrossBBDbService.update(
+          // @ts-ignore
+          model._id,
+          {
+            status: CrossBBStatus.Phase1LimitOrderFilledPartially,
+            phase1ExecutedQty: executedQty,
+          },
+        );
+        this.phase2OpeningTpSlOrders();
+      } else {
+        await this.usdMCrossBBDbService.update(
+          // @ts-ignore
+          model._id,
+          {
+            status: CrossBBStatus.Phase1ErrorLimitOrderWasNotFilled,
+          },
         );
       }
     }
@@ -424,7 +522,7 @@ export class UsdmCrossBbStrategyService {
         side: oppositeSide,
         positionSide,
         type: 'STOP',
-        quantity: +model.phase1OrigQty,
+        quantity: +model.phase1ExecutedQty,
         price: stopPriceStop,
         stopPrice: stopPriceStop,
         workingType: 'MARK_PRICE',
@@ -434,7 +532,7 @@ export class UsdmCrossBbStrategyService {
         side: oppositeSide,
         positionSide,
         type: 'TAKE_PROFIT',
-        quantity: +model.phase1OrigQty,
+        quantity: +model.phase1ExecutedQty,
         price: stopPriceTake,
         stopPrice: stopPriceTake,
         workingType: 'MARK_PRICE',
@@ -470,13 +568,13 @@ export class UsdmCrossBbStrategyService {
         this.errorMsg(`USDⓈ-M Futures - TP SL Orders partially filled`);
       }
       const quoteQtyAmount = new Big(model.phase1AvgPrice).times(
-        model.phase1OrigQty,
+        model.phase1ExecutedQty,
       );
       this.sendTgMsgPositionOpened({
         positionSide: model.phase1PositionSide,
         symbol: this.symbol,
         orderId: model.phase1OrderId,
-        baseQtyAmount: model.phase1OrigQty,
+        baseQtyAmount: model.phase1ExecutedQty,
         quoteQtyAmount: quoteQtyAmount.toFixed(2),
         entryPrice: model.phase1AvgPrice.toString(),
         tpPrice: stopPriceTake.toString(),
@@ -506,37 +604,6 @@ export class UsdmCrossBbStrategyService {
           { errorMessages: errMsg },
         );
       }
-    }
-  }
-
-  async cancelAllOrdersAndOpenedPositions() {
-    try {
-      await this.binanceService.cancelAllOpenOrders({
-        symbol: this.symbol,
-      });
-
-      const positions = await this.binanceService.getPositionsV3(this.symbol);
-
-      for (const position of positions) {
-        const amountAbs = new Big(position.positionAmt).abs();
-        const sideReverse: 'BUY' | 'SELL' =
-          position.positionSide === 'LONG' ? 'SELL' : 'BUY';
-
-        await this.binanceService.submitNewOrder({
-          symbol: this.symbol,
-          side: sideReverse,
-          positionSide: position.positionSide,
-          type: 'MARKET',
-          quantity: amountAbs.toNumber(),
-        });
-        // TODO there can be cases that limit order performed partially, and we have money loss
-        // We need to handle this case and save and notify about money loss
-      }
-    } catch (e) {
-      this.logger.error(e);
-      this.errorMsg(
-        `USDⓈ-M Futures - Error closing all orders and opened positions`,
-      );
     }
   }
 
@@ -613,42 +680,6 @@ export class UsdmCrossBbStrategyService {
     }
   }
 
-  async handleWsEventSLOrder(event: WsTradeUpdateEvent) {
-    const models = await this.usdMCrossBBDbService.findAll({
-      status: CrossBBStatus.Phase2TpSlOrdersPlaced,
-      slOrderId: event.order.orderId,
-    });
-    if (!['FILLED', 'PARTIALLY_FILLED'].includes(event.order.orderStatus))
-      return;
-
-    if (models.length === 0) return;
-    if (models.length > 1) {
-      this.errorMsg(
-        `USDⓈ-M Futures - Phase 2, more than 1 sl orders placed in database slOrderId: ${event.order.orderId}`,
-      );
-      return;
-    }
-
-    const model = models[0];
-    const slOrderId = event.order.orderId;
-    const slAveragePrice = event.order.averagePrice;
-    const slOrderStatus = event.order.orderStatus;
-
-    if (slOrderStatus === 'FILLED') {
-      await this.slOrderFilled({
-        model,
-        slOrderId,
-        slAveragePrice,
-        sourceOfOrderConfirm: 'ws',
-      });
-    }
-    if (slOrderStatus === 'PARTIALLY_FILLED') {
-      await this.tpSlOrdersPartiallyFilled({
-        slOrderId,
-      });
-    }
-  }
-
   async slOrderFilled({
     model,
     slOrderId,
@@ -703,41 +734,6 @@ export class UsdmCrossBbStrategyService {
     setTimeout(() => {
       this.cancelAllOrdersAndOpenedPositions();
     }, 5000);
-  }
-
-  async handleWsEventTPOrder(event: WsTradeUpdateEvent) {
-    const models = await this.usdMCrossBBDbService.findAll({
-      status: CrossBBStatus.Phase2TpSlOrdersPlaced,
-      tpOrderId: event.order.orderId,
-    });
-    if (!['FILLED', 'PARTIALLY_FILLED'].includes(event.order.orderStatus))
-      return;
-
-    if (models.length === 0) return;
-    if (models.length > 1) {
-      this.errorMsg(
-        `USDⓈ-M Futures - Phase 2, more than 1 tp orders placed in database tpOrderId: ${event.order.orderId}`,
-      );
-      return;
-    }
-    const model = models[0];
-    const tpOrderId = event.order.orderId;
-    const tpAveragePrice = event.order.averagePrice;
-    const tpOrderStatus = event.order.orderStatus;
-
-    if (tpOrderStatus === 'FILLED') {
-      await this.tpOrderFilled({
-        model,
-        tpOrderId,
-        tpAveragePrice,
-        sourceOfOrderConfirm: 'ws',
-      });
-    }
-    if (tpOrderStatus === 'PARTIALLY_FILLED') {
-      await this.tpSlOrdersPartiallyFilled({
-        tpOrderId,
-      });
-    }
   }
 
   async tpOrderFilled({
@@ -824,19 +820,19 @@ export class UsdmCrossBbStrategyService {
         slOrder ||
         (await this.binanceService.getOrder({
           symbol: this.symbol,
-          orderId: model.slOrderId,
+          orderId: +model.slOrderId,
         }));
       const tpOrder_ =
         tpOrder ||
         (await this.binanceService.getOrder({
           symbol: this.symbol,
-          orderId: model.tpOrderId,
+          orderId: +model.tpOrderId,
         }));
       const totalExecuted = new Big(slOrder_.executedQty).plus(
         tpOrder_.executedQty,
       );
 
-      if (totalExecuted.eq(model.phase1OrigQty)) {
+      if (totalExecuted.eq(model.phase1ExecutedQty)) {
         // @ts-ignore
         await this.usdMCrossBBDbService.update(model._id, {
           status: CrossBBStatus.Phase2ErrorTpSlOrdersFilledPartially,
@@ -856,6 +852,77 @@ export class UsdmCrossBbStrategyService {
         `USDⓈ-M Futures - Phase 2, error handling partially filled tp/sl orders`,
       );
       this.logger.error(e);
+    }
+  }
+
+  async handleWsEventTPOrder(event: WsTradeUpdateEvent) {
+    const models = await this.usdMCrossBBDbService.findAll({
+      status: CrossBBStatus.Phase2TpSlOrdersPlaced,
+      tpOrderId: event.order.orderId,
+    });
+    if (!['FILLED', 'PARTIALLY_FILLED'].includes(event.order.orderStatus))
+      return;
+
+    if (models.length === 0) return;
+    if (models.length > 1) {
+      this.errorMsg(
+        `USDⓈ-M Futures - Phase 2, more than 1 tp orders placed in database tpOrderId: ${event.order.orderId}`,
+      );
+      return;
+    }
+    const model = models[0];
+    const tpOrderId = event.order.orderId;
+    const tpAveragePrice = event.order.averagePrice;
+    const tpOrderStatus = event.order.orderStatus;
+
+    if (tpOrderStatus === 'FILLED') {
+      await this.tpOrderFilled({
+        model,
+        tpOrderId,
+        tpAveragePrice,
+        sourceOfOrderConfirm: 'ws',
+      });
+    }
+    if (tpOrderStatus === 'PARTIALLY_FILLED') {
+      await this.tpSlOrdersPartiallyFilled({
+        tpOrderId,
+      });
+    }
+  }
+
+  async handleWsEventSLOrder(event: WsTradeUpdateEvent) {
+    const models = await this.usdMCrossBBDbService.findAll({
+      status: CrossBBStatus.Phase2TpSlOrdersPlaced,
+      slOrderId: event.order.orderId,
+    });
+    if (!['FILLED', 'PARTIALLY_FILLED'].includes(event.order.orderStatus))
+      return;
+
+    if (models.length === 0) return;
+    if (models.length > 1) {
+      this.errorMsg(
+        `USDⓈ-M Futures - Phase 2, more than 1 sl orders placed in database slOrderId: ${event.order.orderId}`,
+      );
+      return;
+    }
+
+    const model = models[0];
+    const slOrderId = event.order.orderId;
+    const slAveragePrice = event.order.averagePrice;
+    const slOrderStatus = event.order.orderStatus;
+
+    if (slOrderStatus === 'FILLED') {
+      await this.slOrderFilled({
+        model,
+        slOrderId,
+        slAveragePrice,
+        sourceOfOrderConfirm: 'ws',
+      });
+    }
+    if (slOrderStatus === 'PARTIALLY_FILLED') {
+      await this.tpSlOrdersPartiallyFilled({
+        slOrderId,
+      });
     }
   }
 
@@ -926,10 +993,11 @@ export class UsdmCrossBbStrategyService {
   }
 
   async getTradeInfo(orderId: number): Promise<OrderInfo> {
-    const userTrades = await this.binanceService.getAccountTrades({
-      symbol: this.symbol,
-      orderId: orderId,
-    });
+    const userTrades: FuturesPositionTrade[] =
+      await this.binanceService.getAccountTrades({
+        symbol: this.symbol,
+        orderId,
+      });
 
     const commissions: CommissionTrade[] =
       this.aggregateCommissions(userTrades);
@@ -940,6 +1008,37 @@ export class UsdmCrossBbStrategyService {
       commissions,
       trade,
     };
+  }
+
+  async cancelAllOrdersAndOpenedPositions() {
+    try {
+      await this.binanceService.cancelAllOpenOrders({
+        symbol: this.symbol,
+      });
+
+      const positions = await this.binanceService.getPositionsV3(this.symbol);
+
+      for (const position of positions) {
+        const amountAbs = new Big(position.positionAmt).abs();
+        const sideReverse: 'BUY' | 'SELL' =
+          position.positionSide === 'LONG' ? 'SELL' : 'BUY';
+
+        await this.binanceService.submitNewOrder({
+          symbol: this.symbol,
+          side: sideReverse,
+          positionSide: position.positionSide,
+          type: 'MARKET',
+          quantity: amountAbs.toNumber(),
+        });
+        // TODO there can be cases that limit order performed partially, and we have money loss
+        // We need to handle this case and save and notify about money loss
+      }
+    } catch (e) {
+      this.logger.error(e);
+      this.errorMsg(
+        `USDⓈ-M Futures - Error closing all orders and opened positions`,
+      );
+    }
   }
 
   async prepareSettings(): Promise<boolean> {

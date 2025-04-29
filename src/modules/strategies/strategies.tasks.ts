@@ -59,7 +59,7 @@ export class StrategiesTasks {
   }
 
   // Every minute on 30-rd second
-  @Cron('30 * * * * *', {
+  @Cron('15 * * * * *', {
     waitForCompletion: true,
   })
   usdMCrossBbTasks2() {
@@ -76,6 +76,18 @@ export class StrategiesTasks {
     if (config.env !== 'production') return;
     this.logger.log('UsdM Futures - Cross BB Phase 2 Check Tp/Sl orders');
     this.usdmCrossBbStrategyService.phase2CronCheckTpSlOrders();
+  }
+
+  // Every minute, on 45-th second
+  @Cron('45 * * * * *', {
+    waitForCompletion: true,
+  })
+  usdMCrossBbTasks4() {
+    if (config.env !== 'production') return;
+    this.logger.log(
+      'UsdM Futures - Cross BB Phase 2 Check cancelled limit orders',
+    );
+    this.usdmCrossBbStrategyService.phase1CronHandleCanceledLimitOrder();
   }
 
   // -------------- CoinM Futures -------------

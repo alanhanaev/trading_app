@@ -1,7 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Schema as MongooseSchema, Document, HydratedDocument } from 'mongoose';
 import { enumCoinMOrderType, coinMOrderType } from 'src/types/order-types';
-import { CommissionTrade } from '../../../types/trade';
 
 export type UsdMCrossBBStrategyDocument = HydratedDocument<UsdMCrossBBStrategy>;
 
@@ -9,8 +8,9 @@ export enum CrossBBStatus {
   Started = 'STARTED',
   Phase1LimitOrderPlaced = 'PHASE_1_LIMIT_ORDER_PLACED',
   Phase1LimitOrderFullFilled = 'PHASE_1_LIMIT_ORDER_FULL_FILLED',
+  Phase1LimitOrderCancelled = 'PHASE_1_LIMIT_ORDER_CANCELLED',
   Phase1ErrorLimitOrderWasNotFilled = 'PHASE_1_LIMIT_ORDER_WAS_NOT_FILLED',
-  Phase1ErrorLimitOrderWasFilledPartially = 'PHASE_1_LIMIT_ORDER_WAS_FILLED_PARTIALLY',
+  Phase1LimitOrderFilledPartially = 'PHASE_1_LIMIT_ORDER_FILLED_PARTIALLY',
   Phase2TpSlOrdersPlaced = 'PHASE_2_TP_SL_ORDERS_PLACED',
   Phase2TpOrderFilled = 'PHASE_2_TP_ORDER_FILLED',
   Phase2SlOrderFilled = 'PHASE_2_SL_ORDER_FILLED',
@@ -21,7 +21,9 @@ export enum CrossBBStatus {
 export const CrossBbActiveStatuses = [
   CrossBBStatus.Started,
   CrossBBStatus.Phase1LimitOrderPlaced,
+  CrossBBStatus.Phase1LimitOrderCancelled,
   CrossBBStatus.Phase1LimitOrderFullFilled,
+  CrossBBStatus.Phase1LimitOrderFilledPartially,
   CrossBBStatus.Phase2TpSlOrdersPlaced,
 ];
 
@@ -74,6 +76,9 @@ export class UsdMCrossBBStrategy extends Document {
 
   @Prop({ type: String })
   phase1OrigQty: string; // Count of contracts
+
+  @Prop({ type: String })
+  phase1ExecutedQty: string;
 
   @Prop({ type: Number })
   phase1AvgPrice: number;
