@@ -58,12 +58,10 @@ interface UsdMCrossBB {
   quoteAsset: string;
   assetValueType: 'percent'; // only percent supported
   marginAssetValue: string;
-  
   klinesInterval: KlineInterval;
   klinesLimit: number;
   maxPrecision: number;
   leverage: number;
-  contractSize: number;
   takeProfit: number;
   stopLoss: number;
   maxDelayForNewKlineSec: number;
@@ -204,7 +202,6 @@ export default {
       klinesLimit: usdMCrossBB?.klinesLimit,
       maxPrecision: usdMCrossBB?.maxPrecision,
       leverage: usdMCrossBB?.leverage,
-      contractSize: usdMCrossBB?.contractSize,
       takeProfit: usdMCrossBB?.takeProfit,
       stopLoss: usdMCrossBB?.stopLoss,
       maxDelayForNewKlineSec: usdMCrossBB?.maxDelayForNewKlineSec,
