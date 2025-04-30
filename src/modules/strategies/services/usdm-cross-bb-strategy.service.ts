@@ -521,9 +521,8 @@ export class UsdmCrossBbStrategyService {
         symbol: this.symbol,
         side: oppositeSide,
         positionSide,
-        type: 'STOP',
+        type: 'STOP_MARKET',
         quantity: +model.phase1ExecutedQty,
-        price: stopPriceStop,
         stopPrice: stopPriceStop,
         workingType: 'MARK_PRICE',
       });
@@ -932,7 +931,7 @@ export class UsdmCrossBbStrategyService {
       this.phase1WsCheckOpeningPosition(event);
     }
 
-    if (event.order.originalOrderType === 'STOP') {
+    if (event.order.originalOrderType === 'STOP_MARKET') {
       this.handleWsEventSLOrder(event);
     }
 
