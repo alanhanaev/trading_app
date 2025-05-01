@@ -504,18 +504,20 @@ export class UsdmCrossBbStrategyService {
 
       model = models[0];
 
-      const losePrice = Math.floor(
-        model.phase1AvgPrice * (1 - this.stopLoss / 100),
+      const isLong = model.phase1Side === 'BUY';
+
+      // TODO Math.floor Working only for high price symbols
+      const stopPrice = Math.floor(
+        model.phase1AvgPrice *
+          (isLong ? 1 - this.stopLoss / 100 : 1 + this.stopLoss / 100),
       );
-      const winPrice = Math.floor(
-        model.phase1AvgPrice * (1 + this.takeProfit / 100),
+      const takePrice = Math.floor(
+        model.phase1AvgPrice *
+          (isLong ? 1 + this.takeProfit / 100 : 1 - this.takeProfit / 100),
       );
 
-      const positionSide = model.phase1Side === 'SELL' ? 'SHORT' : 'LONG';
-      const oppositeSide = model.phase1Side === 'BUY' ? 'SELL' : 'BUY';
-
-      const stopPriceStop = model.phase1Side === 'BUY' ? losePrice : winPrice;
-      const stopPriceTake = model.phase1Side === 'BUY' ? winPrice : losePrice;
+      const positionSide = isLong ? 'LONG' : 'SHORT';
+      const oppositeSide = isLong ? 'SELL' : 'BUY';
 
       const stopOrderPromise = this.binanceService.submitNewOrder({
         symbol: this.symbol,
@@ -523,7 +525,7 @@ export class UsdmCrossBbStrategyService {
         positionSide,
         type: 'STOP_MARKET',
         quantity: +model.phase1ExecutedQty,
-        stopPrice: stopPriceStop,
+        stopPrice,
         workingType: 'MARK_PRICE',
       });
       const takeProfitPromise = this.binanceService.submitNewOrder({
@@ -532,8 +534,8 @@ export class UsdmCrossBbStrategyService {
         positionSide,
         type: 'TAKE_PROFIT',
         quantity: +model.phase1ExecutedQty,
-        price: stopPriceTake,
-        stopPrice: stopPriceTake,
+        price: takePrice,
+        stopPrice: takePrice,
         workingType: 'MARK_PRICE',
       });
 
@@ -576,8 +578,8 @@ export class UsdmCrossBbStrategyService {
         baseQtyAmount: model.phase1ExecutedQty,
         quoteQtyAmount: quoteQtyAmount.toFixed(2),
         entryPrice: model.phase1AvgPrice.toString(),
-        tpPrice: stopPriceTake.toString(),
-        slPrice: stopPriceStop.toString(),
+        tpPrice: takePrice.toString(),
+        slPrice: stopPrice.toString(),
         baseAsset: this.baseAsset,
         quoteAsset: this.quoteAsset,
         leverage: this.leverage,
