@@ -67,6 +67,7 @@ interface UsdMCrossBB {
   maxDelayForNewKlineSec: number;
   orderExpirationSec: number;
   minNotional: number;
+  minQty: number;
 }
 
 const pbmSpot: PbmSpot | null =
@@ -207,6 +208,7 @@ export default {
       maxDelayForNewKlineSec: usdMCrossBB?.maxDelayForNewKlineSec,
       orderExpirationSec: usdMCrossBB?.orderExpirationSec,
       minNotional: usdMCrossBB?.minNotional,
+      minQty: usdMCrossBB?.minQty,
     },
   },
 } as Config;

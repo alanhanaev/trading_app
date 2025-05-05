@@ -65,6 +65,7 @@ export class UsdmCrossBbStrategyService {
   maxDelayForNewKlineSec = config.strategies.usdMCrossBB.maxDelayForNewKlineSec;
   orderExpirationSec = config.strategies.usdMCrossBB.orderExpirationSec;
   minNotional = config.strategies.usdMCrossBB.minNotional;
+  minQty = config.strategies.usdMCrossBB.minQty;
 
   constructor(
     private binanceApiService: BinanceApiService,
@@ -242,7 +243,8 @@ export class UsdmCrossBbStrategyService {
         .div(ticker.price)
         .toFixed(decimals, Big.roundDown);
 
-      if (new Big(baseAssetAmount).lte(0)) {
+      const baseAssetAmountBig = new Big(baseAssetAmount);
+      if (baseAssetAmountBig.lte(0) || baseAssetAmountBig.lt(this.minQty)) {
         const errorMsg = 'USDⓈ-M Futures - Amount less then required minimal';
         this.logger.error(errorMsg, {
           baseAssetAmount,
