@@ -4,7 +4,6 @@ import { USDMClient } from 'binance';
 import { writeFileSync } from 'fs';
 import Big from 'big.js';
 import * as path from 'path';
-import * as data from './data/usdmcrossbbstrategies.json';
 
 const reqIntervalMs = 10000;
 
@@ -17,9 +16,9 @@ const bottleneckMethods: Array<keyof USDMClient> = [
 
 async function main() {
   const binanceClient = new ThrottledUSDMClient({
-    api_key: 'VgvxbYLQHBs3l4NXY9I1lFysq9aeUhalU85M6jC75tJRcxSwKbhlfcwGHYPoPLqM',
+    api_key: '',
     api_secret:
-      'GtgvY5rKqE5Re1EfkhGqMar8a22MTGrFKWOCvBLYXWqBjZNnTXOPfLfY2GIORCHE',
+      '',
   });
   
   await calcSummaryOfTrades(binanceClient);

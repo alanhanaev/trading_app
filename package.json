@@ -19,7 +19,9 @@
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/jest/bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
-    "script:crossbb": "ts-node scripts/calc-crossbb-efficiency.ts"
+    "script:crossbb": "ts-node scripts/calc-crossbb-efficiency.ts",
+    "script:crossfeescalc": "ts-node scripts/calc-crossbb-fees-calc.ts",
+    "script:crossslippagecalc": "ts-node scripts/calc-crossbb-slippage-calc.ts"
   },
   "engines": {
     "npm": ">=10.0.0",
@@ -99,5 +101,6 @@
     ],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node"
-  }
+  },
+  "packageManager": "yarn@4.9.1+sha512.f95ce356460e05be48d66401c1ae64ef84d163dd689964962c6888a9810865e39097a5e9de748876c2e0bf89b232d583c33982773e9903ae7a76257270986538"
 }

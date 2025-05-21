@@ -182,11 +182,11 @@ export class UsdmCrossBbStrategyService {
     });
 
     if (emaSlow < emaFast && price < BBL) {
-      await this.phase1OpeningPosition('BUY');
-      this.logger.log('Opening LONG position was triggered');
-    } else if (emaSlow > emaFast && price > BBU) {
       await this.phase1OpeningPosition('SELL');
       this.logger.log('Opening SHORT position was triggered');
+    } else if (emaSlow > emaFast && price > BBU) {
+      await this.phase1OpeningPosition('BUY');
+      this.logger.log('Opening LONG position was triggered');
     }
   }
 
@@ -710,7 +710,7 @@ export class UsdmCrossBbStrategyService {
     // @ts-ignore
     await this.usdMCrossBBDbService.update(model._id, {
       phase1OrderInfo: phase1OrderInfo,
-      tpOrderInfo: phase2SlOrderInfo,
+      slOrderInfo: phase2SlOrderInfo,
     });
 
     const pnl: PnlResult = this.calcPnlForOrders({
