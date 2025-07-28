@@ -40,10 +40,15 @@ export class BinanceSpotService {
     return await this.binanceClient.getBalances();
   }
 
-  async getKlines(symbol: string, interval: KlineInterval): Promise<Kline[]> {
+  async getKlines(
+    symbol: string,
+    interval: KlineInterval,
+    limit?: number,
+  ): Promise<Kline[]> {
     return await this.binanceClient.getKlines({
       symbol,
       interval,
+      ...(limit ? { limit } : {}),
     });
   }
 
