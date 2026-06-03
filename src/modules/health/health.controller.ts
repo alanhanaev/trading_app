@@ -13,10 +13,8 @@ export class HealthController {
   ) {}
 
   @Get()
-  // eslint-disable-next-line
   @HealthCheck()
   public check() {
-    // eslint-disable-next-line
     return this.health.check([() => this.mongo.pingCheck('mongo')]);
   }
 

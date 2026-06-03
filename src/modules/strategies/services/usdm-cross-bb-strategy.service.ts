@@ -157,12 +157,11 @@ export class UsdmCrossBbStrategyService {
 
     const { closePrices } = this.calc.volumesAndClosesFromKlines(closedKlines);
 
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-call,@typescript-eslint/no-unsafe-member-access
     const emaFast: number = EMA.calculate({
       period: 30,
       values: closePrices,
     }).at(-1);
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-call,@typescript-eslint/no-unsafe-member-access
+
     const emaSlow = EMA.calculate({ period: 50, values: closePrices }).at(-1);
 
     const last15 = closePrices.slice(-15); // как в Python-примере

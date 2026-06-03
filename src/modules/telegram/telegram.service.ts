@@ -12,6 +12,7 @@ export class TelegramService implements OnApplicationBootstrap {
   private readonly bot: Telegraf<Context>;
   private readonly notifChatId: string | null;
   private readonly systemChatId: string | null;
+  private readonly tempChatId: string | null;
 
   constructor() {
     if (config.telegram.botToken && config.telegram.botToken !== '') {
@@ -26,6 +27,12 @@ export class TelegramService implements OnApplicationBootstrap {
         config.telegram.systemChatId && config.telegram.systemChatId !== ''
           ? config.telegram.systemChatId
           : null;
+
+      this.tempChatId =
+        config.telegram.tempChatId && config.telegram.tempChatId !== ''
+          ? config.telegram.tempChatId
+          : null;
+
       this.isEnabled = true;
     }
   }
@@ -55,6 +62,18 @@ export class TelegramService implements OnApplicationBootstrap {
     if (!this.systemChatId) return;
     try {
       await this.bot.telegram.sendMessage(this.systemChatId, message, {
+        parse_mode: 'HTML',
+      });
+    } catch (e) {
+      this.logger.error(e);
+    }
+  }
+
+  @EnabledOnly()
+  async sendTempMessage(message: string): Promise<void> {
+    if (!this.systemChatId) return;
+    try {
+      await this.bot.telegram.sendMessage(this.tempChatId, message, {
         parse_mode: 'HTML',
       });
     } catch (e) {

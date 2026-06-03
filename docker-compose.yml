@@ -1,0 +1,48 @@
+# CI pipeline: lint, build, and unit tests in a reproducible environment.
+#
+# Local / GitHub Actions:
+#   docker compose run --rm ci
+#
+# With GitHub Actions:
+#   - uses: actions/checkout@v4
+#   - run: docker compose run --rm ci
+
+services:
+  mongo:
+    image: mongo:7
+    ports:
+      - '27017:27017'
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  ci:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: ci
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      NODE_ENV: test
+      PORT: '3000'
+      MONGO: mongodb://mongo:27017/tradeapp_test
+      BINANCE_API_KEY: ci-placeholder-not-used-in-unit-tests
+      BINANCE_API_SECRET: ci-placeholder-not-used-in-unit-tests
+      BINANCE_API_KEY_2: ''
+      BINANCE_API_SECRET_2: ''
+      TG_BOT_TOKEN: ''
+      TG_BOT_USERNAME: ''
+      TG_NOTIFICATION_CHAT_ID: ''
+      TG_SYSTEM_CHAT_ID: ''
+      TG_TEMP_CHAT_ID: ''
+      STRATEGY_PBM_SPOT: ''
+      STRATEGY_MACD_FEATURES: ''
+      STRATEGY_COINM_PBM: ''
+      STRATEGY_USDM_CROSSBB: ''
+    # Add `yarn lint &&` once ESLint is clean; tests use --passWithNoTests until *.spec.ts exist.
+    command: sh -c "yarn build && yarn test --passWithNoTests"

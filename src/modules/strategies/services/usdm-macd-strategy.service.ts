@@ -210,7 +210,7 @@ export class UsdmMacdStrategyService {
         side: sideReverse,
         positionSide: positionSide,
         type: 'MARKET',
-        quantity: amount
+        quantity: amount,
       });
 
       const filledOrder = await this.awaitFilledOrder(

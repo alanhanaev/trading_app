@@ -12,9 +12,7 @@ export class CoinMPbmStrategyDbService {
     private readonly pbmStrategyModel: Model<CoinMPbmStrategy>,
   ) {}
 
-  async create(
-    data: Partial<CoinMPbmStrategy>,
-  ): Promise<CoinMPbmStrategy> {
+  async create(data: Partial<CoinMPbmStrategy>): Promise<CoinMPbmStrategy> {
     const strategy = new this.pbmStrategyModel(data);
     return strategy.save();
   }

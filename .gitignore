@@ -398,10 +398,9 @@ dist
 .webpack
 .serverless/**/*.zip
 
-# Игнорировать все файлы .env.*
+# Environment (never commit secrets)
+.env
 .env.*
-
-# Но оставить .env
-!.env
+!.env.example
 
 data-examples/

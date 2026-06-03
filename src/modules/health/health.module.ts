@@ -3,7 +3,6 @@ import { TerminusModule } from '@nestjs/terminus';
 import { HealthController } from './health.controller';
 
 @Module({
-  // eslint-disable-next-line
   imports: [TerminusModule],
   controllers: [HealthController],
 })
